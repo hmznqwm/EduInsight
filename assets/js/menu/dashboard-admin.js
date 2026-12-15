@@ -18,11 +18,15 @@ function setAdminSiswaPeriod(p) {
     _applyPeriodBtnStyle(p, 'admsiswa');
     const sub = document.getElementById('admSiswaChartSub');
     if (sub) sub.textContent = REKAP_PERIOD_LABELS[p];
+    const pctSub = document.getElementById('admSiswaPctSub');
+    if (pctSub) pctSub.textContent = REKAP_PERIOD_LABELS[p];
     updateAdminSiswaChart();
 }
 function updateAdminSiswaChart() {
-    loadAttendanceStatsChart(admSiswaPeriod, null, c =>
-        renderAdminChart(c.hadir, c.sakit, c.izin, c.alpa, c.belum, c.libur));
+    loadAttendanceStatsChart(admSiswaPeriod, null, c => {
+        renderAdminChart(c.hadir, c.sakit, c.izin, c.alpa, c.belum, c.libur);
+        renderAdminAttendancePctChart('siswa', 'adminAttendancePctChart', c.hadir, c.sakit, c.izin, c.alpa, c.belum);
+    });
 }
 
 let admGuruPeriod = 'harian';
@@ -31,6 +35,8 @@ function setAdminGuruPeriod(p) {
     _applyPeriodBtnStyle(p, 'admguru');
     const sub = document.getElementById('admGuruChartSub');
     if (sub) sub.textContent = REKAP_PERIOD_LABELS[p];
+    const pctSub = document.getElementById('admGuruPctSub');
+    if (pctSub) pctSub.textContent = REKAP_PERIOD_LABELS[p];
     updateAdminGuruChart();
 }
 function updateAdminGuruChart() {
@@ -39,6 +45,7 @@ function updateAdminGuruChart() {
             if (res && res.success) {
                 const c = res.data;
                 renderAdminChartGuru(c.hadir, c.sakit, c.izin, c.alpa, c.belum, c.libur);
+                renderAdminAttendancePctChart('guru', 'adminAttendancePctChartGuru', c.hadir, c.sakit, c.izin, c.alpa, c.belum);
             }
         })
         .withFailureHandler(() => {})
@@ -59,12 +66,12 @@ function updateGuruDashChart() {
         animateValue("statGuruSakit", 0, c.sakit, 800);
         animateValue("statGuruIzin", 0, c.izin, 800);
         animateValue("statGuruAlpa", 0, c.alpa, 800);
-        renderGuruChart(c.hadir, c.sakit, c.izin, c.alpa, c.belum, c.libur);
+        renderGuruChart(c.hadir, c.sakit, c.izin, c.alpa, c.belum, c.libur)
+            .catch(error => console.warn('Grafik guru tidak tersedia:', error));
     });
 }
 
 async function loadAdminDashboard() {
-    await ensureLib('chartjs');
     stopAndBack(false);
     setActiveMenu('Dashboard');
     showView('view-admin-dashboard');
@@ -73,64 +80,50 @@ async function loadAdminDashboard() {
     const dashboardTitle = document.querySelector('#view-admin-dashboard h2');
     if (currentUser.role === 'wakel') {
         if(quickAccessPanel) quickAccessPanel.style.display = 'none';
-        if(dashboardTitle) dashboardTitle.textContent = 'Dashboard Wakil Kepala Madrasah';
+        if(dashboardTitle) dashboardTitle.textContent = 'Dashboard Wakil Kepala Sekolah';
     } else if (currentUser.role === 'kepsek') {
         if(quickAccessPanel) quickAccessPanel.style.display = 'block';
-        if(dashboardTitle) dashboardTitle.textContent = 'Dashboard Kepala Madrasah';
+        if(dashboardTitle) dashboardTitle.textContent = 'Dashboard Kepala Sekolah';
     } else {
         if(quickAccessPanel) quickAccessPanel.style.display = 'block';
         if(dashboardTitle) dashboardTitle.textContent = 'Dashboard Admin';
     }
+    const stats = {
+        siswa: 'admStatTotal',
+        guru: 'admStatTotalGuru',
+        alumni: 'admStatTotalAlumni',
+        kelas: 'admStatTotalKelas',
+    };
     function refreshAdminDash() {
+        if (!document.getElementById('view-admin-dashboard').classList.contains('active')) return;
         siakadRun.withSuccessHandler(result => {
-            if (result.success) {
-                const data = result.data;
-                animateValue("admStatTotal", 0, data.length, 800);
-            }
-        }).getMonitoringRealtime();
-        // Grafik siswa per periode  logika sama dengan Rekapitulasi Bulanan
-        updateAdminSiswaChart();
-        if (['admin', 'kepsek', 'wakel', 'superadmin'].includes((currentUser.role || '').toLowerCase())) {
-        siakadRun.withSuccessHandler(result => {
-            if (result.success) {
-                const dataGuru = result.data;
-                animateValue("admStatTotalGuru", 0, dataGuru.length, 800);
-            } else {
-                document.getElementById('admStatTotalGuru').textContent = '-';
+            for (const [key, id] of Object.entries(stats)) {
+                document.getElementById(id).textContent = result.data?.[key] ?? '–';
             }
         }).withFailureHandler(() => {
-            document.getElementById('admStatTotalGuru').textContent = '-';
-        }).getProfilGuruList(currentUser.token);
-            siakadRun.withSuccessHandler(result => {
-                if (result.success) {
-                    animateValue("admStatTotalAlumni", 0, result.data.length, 800);
-                } else {
-                    document.getElementById('admStatTotalAlumni').textContent = '-';
-                }
-            }).withFailureHandler(() => {
-                document.getElementById('admStatTotalAlumni').textContent = '-';
-            }).getAlumniList();
-            siakadRun.withSuccessHandler(result => {
-                if (result.success) {
-                    animateValue("admStatTotalKelas", 0, result.data.length, 800);
-                } else {
-                    document.getElementById('admStatTotalKelas').textContent = '-';
-                }
-            }).withFailureHandler(() => {
-                document.getElementById('admStatTotalKelas').textContent = '-';
-            }).getKelasList();
-        }
-        // Grafik guru per periode  logika sama dengan Rekapitulasi Bulanan Guru
-        updateAdminGuruChart();
-        // Grafik Administrasi Pembayaran SPP
-        loadAdminPaymentChart();
+            for (const id of Object.values(stats)) {
+                document.getElementById(id).textContent = '–';
+            }
+        }).getAdminDashboardCounts();
+
+        ensureLib('chartjs').then(() => {
+            if (!document.getElementById('view-admin-dashboard').classList.contains('active')) return;
+            updateAdminSiswaChart();
+            updateAdminGuruChart();
+            loadAdminPaymentChart();
+        }).catch(error => console.warn('Grafik dashboard tidak tersedia:', error));
     }
     refreshAdminDash();
-    // Grafik dashboard auto-refresh tiap 30 detik agar tetap sinkron
     startDashLive(refreshAdminDash, 30000);
 }
-    function loadAdminPaymentChart() {
+    async function loadAdminPaymentChart() {
         if (typeof sikasApi !== 'function') return;
+        try {
+            await ensureLib('chartjs');
+        } catch (error) {
+            console.warn('Grafik pembayaran tidak tersedia:', error);
+            return;
+        }
         const sel = document.getElementById('admPayFilter');
         const jenis = sel ? sel.value : '';
         sikasApi('getDashboardStats', { jenis: jenis }).then(stats => {
@@ -173,7 +166,7 @@ async function loadAdminDashboard() {
                 labels: ['Sudah Dibayar', 'Belum Lunas'],
                 datasets: [{
                     data: [lunas, belum],
-                    backgroundColor: ['#3b82f6', '#F59E0B'],
+                    backgroundColor: ['#21804a', '#F59E0B'],
                     borderColor: _siakadChartColors().doughnutBorder,
                     borderWidth: 3,
                     hoverOffset: 8,
@@ -209,10 +202,10 @@ async function loadAdminDashboard() {
                     chart.ctx.textAlign = 'center';
                     chart.ctx.textBaseline = 'middle';
                     chart.ctx.font = '800 22px Inter, sans-serif';
-                    chart.ctx.fillStyle = '#3b82f6';
+                    chart.ctx.fillStyle = '#21804a';
                     chart.ctx.fillText(paidPct + '%', x, y);
                     chart.ctx.font = '500 10px Inter, sans-serif';
-                    chart.ctx.fillStyle = '#9CA3AF';
+                    chart.ctx.fillStyle = '#a0aba3';
                     chart.ctx.fillText('Terkumpul', x, y + 20);
                     chart.ctx.restore();
                 }
@@ -234,12 +227,12 @@ async function loadAdminDashboard() {
                     label: 'Jumlah Siswa',
                     data: [hadir, sakit, izin, alpa, belum, libur || 0],
                     backgroundColor: [
-                        '#3b82f6', 
-                        '#EAB308', 
-                        '#3b82f6', 
-                        '#EF4444', 
-                        '#9CA3AF',
-                        '#d0d8e8'
+                        '#21804a',
+                        '#EAB308',
+                        '#7955a5',
+                        '#EF4444',
+                        '#a0aba3',
+                        '#d4e4d7'
                     ],
                     borderRadius: 8,
                     barPercentage: 0.5,
@@ -280,12 +273,12 @@ async function loadAdminDashboard() {
                     label: 'Jumlah Guru',
                     data: [hadir, sakit, izin, alpa, belum, libur || 0],
                     backgroundColor: [
-                        '#3b82f6', 
-                        '#EAB308', 
-                        '#3b82f6', 
-                        '#EF4444', 
-                        '#9CA3AF',
-                        '#d0d8e8'
+                        '#21804a',
+                        '#EAB308',
+                        '#7955a5',
+                        '#EF4444',
+                        '#a0aba3',
+                        '#d4e4d7'
                     ],
                     borderRadius: 8,
                     barPercentage: 0.5,
@@ -311,8 +304,97 @@ async function loadAdminDashboard() {
             }
         });
     }
-async function loadGuruDashboard() {
-    await ensureLib('chartjs');
+    const _adminPctCharts = { siswa: null, guru: null };
+    function renderAdminAttendancePctChart(key, canvasId, hadir, sakit, izin, alpa, belum) {
+        const ctx = document.getElementById(canvasId);
+        if (!ctx) return;
+        if (_adminPctCharts[key]) {
+            _adminPctCharts[key].destroy();
+        }
+        const hVal = Number(hadir) || 0;
+        const thVal = (Number(sakit) || 0) + (Number(izin) || 0) + (Number(alpa) || 0) + (Number(belum) || 0);
+        const total = hVal + thVal;
+        const pct = v => total > 0 ? Math.round((v / total) * 100) + '%' : '0%';
+        const colors = _siakadChartColors();
+        const isDark = document.documentElement.classList.contains('dark');
+        const nextData = total > 0 ? [hVal, thVal] : [0, 1];
+        const nextBg = total > 0 ? ['#21804a', '#F59E0B'] : ['#e5e7eb', '#e5e7eb'];
+
+        if (_adminPctCharts[key] && _adminPctCharts[key].canvas === ctx) {
+            const ch = _adminPctCharts[key];
+            ch._pctMeta = { hVal, total, isDark, colors };
+            ch.data.datasets[0].data = nextData;
+            ch.data.datasets[0].backgroundColor = nextBg;
+            ch.data.datasets[0].borderColor = colors.doughnutBorder;
+            ch.update();
+            return;
+        }
+        if (_adminPctCharts[key]) {
+            _adminPctCharts[key].destroy();
+        }
+        if (typeof ChartDataLabels !== 'undefined') { Chart.register(ChartDataLabels); }
+        _adminPctCharts[key] = new Chart(ctx, {
+            type: 'doughnut',
+            data: {
+                labels: ['Hadir', 'Tidak Hadir'],
+                datasets: [{
+                    data: nextData,
+                    backgroundColor: nextBg,
+                    borderColor: colors.doughnutBorder,
+                    borderWidth: 3,
+                    hoverOffset: 8
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                cutout: '68%',
+                layout: { padding: 10 },
+                animation: { animateRotate: true, animateScale: true, duration: 750 },
+                plugins: {
+                    legend: { display: false },
+                    tooltip: {
+                        callbacks: {
+                            label: c => {
+                                const m = c.chart._pctMeta || { total };
+                                const p = m.total > 0 ? Math.round((c.parsed / m.total) * 100) + '%' : '0%';
+                                return m.total > 0 ? (' ' + c.label + ': ' + c.parsed + ' (' + p + ')') : ' Belum ada data';
+                            }
+                        }
+                    },
+                    datalabels: {
+                        color: '#ffffff',
+                        font: { weight: 'bold', size: 11 },
+                        formatter: (val, c) => {
+                            const m = c.chart._pctMeta || { total };
+                            return (m.total > 0 && val > 0) ? Math.round((val / m.total) * 100) + '%' : '';
+                        },
+                        textAlign: 'center'
+                    }
+                }
+            },
+            plugins: [{
+                id: 'attendancePctCenter_' + key,
+                afterDraw(chart) {
+                    const m = chart._pctMeta || { hVal, total, isDark, colors };
+                    const pText = m.total > 0 ? Math.round((m.hVal / m.total) * 100) + '%' : '0%';
+                    const w = chart.width, h = chart.height;
+                    chart.ctx.save();
+                    chart.ctx.textAlign = 'center';
+                    chart.ctx.textBaseline = 'middle';
+                    chart.ctx.font = '800 22px Inter,sans-serif';
+                    chart.ctx.fillStyle = m.isDark ? '#4ade80' : '#21804a';
+                    chart.ctx.fillText(pText, w / 2, h / 2 - 4);
+                    chart.ctx.font = '500 10px Inter,sans-serif';
+                    chart.ctx.fillStyle = '#a0aba3';
+                    chart.ctx.fillText('Hadir', w / 2, h / 2 + 16);
+                    chart.ctx.restore();
+                }
+            }]
+        });
+        _adminPctCharts[key]._pctMeta = { hVal, total, isDark, colors };
+    }
+function loadGuruDashboard() {
     stopAndBack(false);
     setActiveMenu('Dashboard');
     showView('view-guru-dashboard');
@@ -354,8 +436,7 @@ async function loadGuruDashboard() {
     if (!currentUser) return;
     const rolesWithBadge = ['admin', 'guru', 'walikelas'];
     if (!rolesWithBadge.includes(currentUser.role)) return;
-    const token = currentUser.token;
-    if (!token) return;
+    const token = currentUser.token || '';
     if (_notifBadgePending) return; 
     _notifBadgePending = true;
     let _done = 0;
@@ -371,7 +452,7 @@ async function loadGuruDashboard() {
         _setBadgeCount('badge-izin-siswa', 0);
       })
       .getPerizinanSiswaList(token, '', '', '');
-    if (currentUser.role === 'admin') {
+    if (['admin', 'kepsek', 'sekretaris'].includes(currentUser.role)) {
       siakadRun
         .withSuccessHandler(function(res) {
           _finish();

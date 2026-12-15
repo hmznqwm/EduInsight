@@ -3,8 +3,7 @@ switch ($action) {
         case 'getNilaiList':
             // Auto-migrate: tambah kolom keterangan jika belum ada
             try { $pdo->exec("ALTER TABLE nilai ADD COLUMN IF NOT EXISTS keterangan VARCHAR(100) DEFAULT NULL"); } catch(Exception $e) {}
-            $token = $input['token'] ?? null;  // KEAMANAN: tidak membaca dari GET
-            $sess = verifyToken($pdo, $token);
+            $sess = $currentSession ?? requireAuth($pdo, $input, ['admin', 'guru', 'walikelas', 'kepsek', 'wakel', 'siswa', 'alumni']);
 
             $kelas = $_GET['kelas'] ?? $input['kelas'] ?? null;
             $mapel = $_GET['mataPelajaran'] ?? $input['mataPelajaran'] ?? null;
@@ -213,17 +212,31 @@ switch ($action) {
             if (!guruCanInputNilai($pdo, $sessNilai, $kelas, $mapel)) {
                 sendJson(['success' => false, 'message' => 'Akses ditolak: Anda hanya boleh menginput nilai untuk kelas dan mata pelajaran yang Anda amanai.']);
             }
+            if (($sessNilai['role'] ?? '') !== 'admin' && !empty($siswaRow['kelas']) && !guruCanInputNilai($pdo, $sessNilai, $siswaRow['kelas'], $mapel)) {
+                sendJson(['success' => false, 'message' => 'Akses ditolak: siswa ini berada di luar kelas yang Anda amanai.']);
+            }
 
             $rowId = $input['id'] ?? $n['id'] ?? null;
             if ($rowId && is_numeric($rowId)) {
+                if (($sessNilai['role'] ?? '') !== 'admin') {
+                    $chkRow = $pdo->prepare("SELECT kelas, mata_pelajaran FROM nilai WHERE id = ?");
+                    $chkRow->execute([$rowId]);
+                    $existingRow = $chkRow->fetch();
+                    if (!$existingRow || !guruCanInputNilai($pdo, $sessNilai, $existingRow['kelas'], $existingRow['mata_pelajaran'])) {
+                        sendJson(['success' => false, 'message' => 'Akses ditolak: nilai ini bukan pada kelas/mapel yang Anda amanai.']);
+                    }
+                }
                 $upd = $pdo->prepare("UPDATE nilai SET nisn=?, nama_siswa=?, kelas=?, mata_pelajaran=?, semester=?, nilai_tugas=?, nilai_uts=?, nilai_uas=?, nilai_akhir=?, keterangan=? WHERE id=?");
                 $upd->execute([$nisn, $namaSiswa, $kelas, $mapel, $semester, $tugas, $uts, $uas, $akhir, $keterangan, $rowId]);
             } else {
-                $chkStmt = $pdo->prepare("SELECT id FROM nilai WHERE TRIM(nisn) = TRIM(?) AND TRIM(mata_pelajaran) = TRIM(?) AND (semester = ? OR semester = ?) AND (keterangan = ? OR (keterangan IS NULL AND ? = ''))");
+                $chkStmt = $pdo->prepare("SELECT id, kelas, mata_pelajaran FROM nilai WHERE TRIM(nisn) = TRIM(?) AND TRIM(mata_pelajaran) = TRIM(?) AND (semester = ? OR semester = ?) AND (keterangan = ? OR (keterangan IS NULL AND ? = ''))");
                 $chkStmt->execute([$nisn, $mapel, $semester, ($semester === '1' ? 'Ganjil' : ($semester === '2' ? 'Genap' : $semester)), $keterangan, $keterangan]);
                 $existing = $chkStmt->fetch();
 
                 if ($existing) {
+                    if (($sessNilai['role'] ?? '') !== 'admin' && !guruCanInputNilai($pdo, $sessNilai, $existing['kelas'], $existing['mata_pelajaran'])) {
+                        sendJson(['success' => false, 'message' => 'Akses ditolak: nilai ini bukan pada kelas/mapel yang Anda amanai.']);
+                    }
                     $upd = $pdo->prepare("UPDATE nilai SET nama_siswa=?, kelas=?, nilai_tugas=?, nilai_uts=?, nilai_uas=?, nilai_akhir=?, keterangan=? WHERE id=?");
                     $upd->execute([$namaSiswa, $kelas, $tugas, $uts, $uas, $akhir, $keterangan, $existing['id']]);
                 } else {
@@ -231,6 +244,17 @@ switch ($action) {
                     $ins->execute([$nisn, $namaSiswa, $kelas, $mapel, $semester, $tugas, $uts, $uas, $akhir, $keterangan]);
                 }
             }
+            try {
+                createNotification(
+                    $pdo,
+                    'user',
+                    $nisn,
+                    'nilai',
+                    'Update Nilai: ' . $mapel,
+                    "Nilai {$mapel} ({$keterangan}, Semester {$semester}) telah diperbarui menjadi {$akhir}.",
+                    ($sessNilai['role'] ?? '') === 'admin' ? 'Admin' : 'Guru'
+                );
+            } catch (Exception $e) {}
             sendJson(['success' => true, 'message' => 'Nilai berhasil disimpan']);
             break;
 
@@ -284,6 +308,7 @@ switch ($action) {
             try { $pdo->exec("ALTER TABLE nilai ADD COLUMN IF NOT EXISTS keterangan VARCHAR(100) DEFAULT NULL"); } catch(Exception $e) {}
             $dataArr = $input['data'] ?? $input['formattedData'] ?? [];
             $added = 0; $skipped = 0;
+            $notifiedNilaiMapel = [];
             foreach ($dataArr as $n) {
                 $nisn = trim($n['nisn'] ?? $n['NISN'] ?? '');
                 $mapel = trim($n['mapel'] ?? $n['mataPelajaran'] ?? $n['Mata Pelajaran'] ?? '');
@@ -294,7 +319,9 @@ switch ($action) {
                 if (!$siswaRow) { $skipped++; continue; }
                 $nisn = trim($siswaRow['nisn']);
                 // Guru hanya boleh mengimpor nilai kelas & mapel yang diajarnya
-                $rowKelas = trim($n['kelas'] ?? $n['Kelas'] ?? '') ?: trim($siswaRow['kelas']);
+                $rowKelas = trim((string)$siswaRow['kelas']);
+                $kelasFile = trim($n['kelas'] ?? $n['Kelas'] ?? '');
+                if ($kelasFile !== '' && strcasecmp($kelasFile, $rowKelas) !== 0) { $skipped++; continue; }
                 if (!guruCanInputNilai($pdo, $sessImp, $rowKelas, $mapel)) { $skipped++; continue; }
                 $nilaiVal = floatval($n['nilai'] ?? $n['Nilai'] ?? 0);
                 $ket = $n['keterangan'] ?? $n['Keterangan'] ?? '';
@@ -310,8 +337,8 @@ switch ($action) {
                 try {
                     $ins->execute([
                         $nisn,
-                        $n['namaSiswa'] ?? $n['Nama Siswa'] ?? $siswaRow['nama'],
-                        $n['kelas'] ?? $n['Kelas'] ?? $siswaRow['kelas'],
+                        $siswaRow['nama'],
+                        $rowKelas,
                         $mapel,
                         $n['semester'] ?? $n['Semester'] ?? 'Ganjil',
                         $ket === 'Tugas' || $ket === 'Ulangan' || $ket === 'Ujian Harian' ? $nilaiVal : 0,
@@ -321,7 +348,26 @@ switch ($action) {
                         $ket
                     ]);
                     $added++;
+                    if (!isset($notifiedNilaiMapel[$nisn])) $notifiedNilaiMapel[$nisn] = [];
+                    $notifiedNilaiMapel[$nisn][$mapel] = true;
                 } catch (Exception $e) { $skipped++; }
+            }
+            if ($added > 0) {
+                try {
+                    $pengirimImp = ($sessImp['role'] ?? '') === 'admin' ? 'Admin' : 'Guru';
+                    foreach ($notifiedNilaiMapel as $nNisn => $mapelSet) {
+                        $mapelListStr = implode(', ', array_keys($mapelSet));
+                        createNotification(
+                            $pdo,
+                            'user',
+                            $nNisn,
+                            'nilai',
+                            'Update Nilai Baru',
+                            "Data nilai Anda untuk mata pelajaran {$mapelListStr} telah diperbarui.",
+                            $pengirimImp
+                        );
+                    }
+                } catch (Exception $e) {}
             }
             sendJson(['success' => true, 'message' => "Import selesai: $added ditambahkan, $skipped dilewati", 'added' => $added, 'skipped' => $skipped]);
             break;

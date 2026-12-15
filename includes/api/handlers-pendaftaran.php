@@ -1,8 +1,35 @@
 <?php
 switch ($action) {
         case 'submitPendaftaran':
-            // Publik — tanpa token
+            // Publik — tanpa token sesi, dibatasi rate limit IP & aturan konfigurasi PPDB
+            checkRateLimit($pdo, 'pendaftar', 5, 600);
+            $ppdbCfg = [];
+            try {
+                $ppdbCfg = $pdo->query("SELECT key_name, value_name FROM konfigurasi WHERE key_name IN ('pendaftaran_enabled', 'pendaftaran_require_google', 'pendaftaran_tahun')")
+                    ->fetchAll(PDO::FETCH_KEY_PAIR);
+            } catch (Exception $e) {}
+            if (($ppdbCfg['pendaftaran_enabled'] ?? '1') !== '1') {
+                sendJson(['success' => false, 'message' => 'Formulir pendaftaran siswa baru saat ini sedang ditutup.']);
+            }
+            $ppdbRequireGoogle = ($ppdbCfg['pendaftaran_require_google'] ?? '1') === '1';
+
             $d = $input;
+            if ($ppdbRequireGoogle) {
+                $googleIdToken = trim($d['googleIdToken'] ?? '');
+                $gClientId = defined('GOOGLE_CLIENT_ID') ? GOOGLE_CLIENT_ID : '';
+                if ($gClientId === '') {
+                    sendJson(['success' => false, 'message' => 'Login Google belum dikonfigurasi pada server.']);
+                }
+                if ($googleIdToken === '') {
+                    sendJson(['success' => false, 'message' => 'Silakan login dengan akun Google terlebih dahulu sebelum mengirim pendaftaran.']);
+                }
+                $googleIdentity = verifyGoogleIdTokenSecure($googleIdToken, $gClientId);
+                if (!$googleIdentity || empty($googleIdentity['email'])) {
+                    sendJson(['success' => false, 'message' => 'Verifikasi akun Google gagal atau kedaluwarsa. Silakan login ulang dengan Google.']);
+                }
+                // Paksa email memakai hasil verifikasi Google (anti-spoofing)
+                $d['email'] = $googleIdentity['email'];
+            }
             $nama = trim($d['nama'] ?? '');
             $nisn = trim($d['nisn'] ?? '');
             $kelasMinat = trim($d['kelasMinat'] ?? '');
@@ -19,7 +46,7 @@ switch ($action) {
             $berkasB64 = trim($d['berkasB64'] ?? '');
 
             $wajib = [
-                'nama' => $nama, 'NISN' => $nisn, 'jurusan minat' => $kelasMinat,
+                'nama' => $nama, 'NISN' => $nisn,
                 'jenis kelamin' => $jenisKelamin, 'tempat lahir' => $tempatLahir,
                 'tanggal lahir' => $tanggalLahir, 'agama' => $agama,
                 'nama ayah' => $namaAyah, 'nama ibu' => $namaIbu,
@@ -62,10 +89,11 @@ switch ($action) {
                     sendJson(['success' => false, 'message' => 'Tipe file tidak diizinkan. Hanya JPG, PNG, PDF.']);
                 }
                 $safeExt = $allowedMimes[$detectedMime];
-                $uploadDir = __DIR__ . '/uploads/pendaftar';
+                $rootDir = dirname(__DIR__, 2);
+                $uploadDir = $rootDir . '/uploads/pendaftar';
                 if (!is_dir($uploadDir)) { @mkdir($uploadDir, 0775, true); }
                 $berkasPath = 'uploads/pendaftar/' . bin2hex(random_bytes(12)) . '.' . $safeExt; // KEAMANAN: nama acak & ekstensi dari MIME
-                if (file_put_contents(__DIR__ . '/' . $berkasPath, $raw) === false) {
+                if (file_put_contents($rootDir . '/' . $berkasPath, $raw) === false) {
                     sendJson(['success' => false, 'message' => 'Gagal menyimpan berkas, coba lagi']);
                 }
             } else {
@@ -128,10 +156,7 @@ switch ($action) {
             break;
 
         case 'getPendaftarList':
-            $token = $input['token'] ?? '';  // KEAMANAN: tidak membaca dari GET
-            $sess = verifyToken($pdo, $token);
-            if (!$sess) { sendUnauthorized('Sesi berakhir. Silakan login ulang.'); }
-            if (!in_array($sess['role'], ['admin'])) { sendJson(['success' => false, 'message' => 'Akses ditolak']); }
+            requireAuth($pdo, $input, ['admin', 'kepsek', 'sekretaris']);
             $statusFilter = $input['filterStatus'] ?? $_GET['filterStatus'] ?? '';
             if ($statusFilter !== '') {
                 $stmt = $pdo->prepare("SELECT * FROM pendaftar WHERE status = ? ORDER BY id DESC");
@@ -147,10 +172,7 @@ switch ($action) {
             break;
 
         case 'setStatusPendaftar':
-            $token = $input['token'] ?? '';  // KEAMANAN: tidak membaca dari GET
-            $sess = verifyToken($pdo, $token);
-            if (!$sess) { sendUnauthorized('Sesi berakhir. Silakan login ulang.'); }
-            if (!in_array($sess['role'], ['admin'])) { sendJson(['success' => false, 'message' => 'Akses ditolak']); }
+            requireAuth($pdo, $input, ['admin', 'kepsek', 'sekretaris']);
             $id = (int)($input['id'] ?? 0);
             $status = $input['status'] ?? '';
             if (!$id || !in_array($status, ['Diterima', 'Ditolak'])) {
@@ -174,10 +196,7 @@ switch ($action) {
             break;
 
         case 'assignKelasPendaftar':
-            $token = $input['token'] ?? '';
-            $sess = verifyToken($pdo, $token);
-            if (!$sess) { sendUnauthorized('Sesi berakhir. Silakan login ulang.'); }
-            if (!in_array($sess['role'], ['admin'])) { sendJson(['success' => false, 'message' => 'Akses ditolak']); }
+            requireAuth($pdo, $input, ['admin', 'kepsek', 'sekretaris']);
             $id = (int)($input['id'] ?? 0);
             $assignedKelas = trim($input['assigned_kelas'] ?? '');
             if (!$id) { sendJson(['success' => false, 'message' => 'ID tidak valid']); }
@@ -189,10 +208,7 @@ switch ($action) {
             break;
 
         case 'setStatusPendaftarMasal':
-            $token = $input['token'] ?? '';  // KEAMANAN: tidak membaca dari GET
-            $sess = verifyToken($pdo, $token);
-            if (!$sess) { sendUnauthorized('Sesi berakhir. Silakan login ulang.'); }
-            if (!in_array($sess['role'], ['admin'])) { sendJson(['success' => false, 'message' => 'Akses ditolak']); }
+            requireAuth($pdo, $input, ['admin', 'kepsek', 'sekretaris']);
             $ids = $input['ids'] ?? [];
             $status = $input['status'] ?? '';
             if (!is_array($ids) || !count($ids) || !in_array($status, ['Diterima', 'Ditolak'])) {
@@ -218,7 +234,8 @@ switch ($action) {
                 $pdo->commit();
             } catch (Exception $e) {
                 $pdo->rollBack();
-                sendJson(['success' => false, 'message' => 'Gagal proses masal: ' . $e->getMessage()]);
+                error_log('[SIAKAD] setStatusPendaftarMasal gagal: ' . $e->getMessage());
+                sendJson(['success' => false, 'message' => APP_IS_LOCAL ? 'Gagal proses masal: ' . $e->getMessage() : 'Gagal memproses data pendaftar secara masal. Silakan coba lagi.']);
             }
             $pesan = $sukses . ' pendaftar berhasil diproses';
             if (count($gagal)) $pesan .= '. Gagal: ' . implode('; ', array_slice($gagal, 0, 5));
@@ -226,20 +243,14 @@ switch ($action) {
             break;
 
         case 'hapusPendaftar':
-            $token = $input['token'] ?? '';  // KEAMANAN: tidak membaca dari GET
-            $sess = verifyToken($pdo, $token);
-            if (!$sess) { sendUnauthorized('Sesi berakhir. Silakan login ulang.'); }
-            if (!in_array($sess['role'], ['admin'])) { sendJson(['success' => false, 'message' => 'Akses ditolak']); }
+            requireAuth($pdo, $input, ['admin', 'kepsek', 'sekretaris']);
             $id = (int)($input['id'] ?? 0);
             $pdo->prepare("DELETE FROM pendaftar WHERE id = ?")->execute([$id]);
             sendJson(['success' => true, 'message' => 'Data pendaftar dihapus']);
             break;
 
         case 'hapusPendaftarMasal':
-            $token = $input['token'] ?? '';  // KEAMANAN: tidak membaca dari GET
-            $sess = verifyToken($pdo, $token);
-            if (!$sess) { sendUnauthorized('Sesi berakhir. Silakan login ulang.'); }
-            if (!in_array($sess['role'], ['admin'])) { sendJson(['success' => false, 'message' => 'Akses ditolak']); }
+            requireAuth($pdo, $input, ['admin', 'kepsek', 'sekretaris']);
             $ids = $input['ids'] ?? [];
             if (!is_array($ids) || !count($ids)) {
                 sendJson(['success' => false, 'message' => 'Tidak ada data dipilih']);

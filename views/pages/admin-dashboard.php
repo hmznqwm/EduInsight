@@ -2,13 +2,13 @@
   <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
     <div>
       <h2 class="text-base font-bold text-gray-900 tracking-tight">Selamat datang kembali 👋</h2>
-      <p class="text-xs text-gray-400 mt-0.5">Pusat kontrol data akademik — <span id="adminDateDisplay" class="text-[#1b2a4a] font-semibold">...</span></p>
+      <p class="text-xs text-gray-400 mt-0.5">Pusat kontrol data akademik — <span id="adminDateDisplay" class="text-[#434343] font-semibold">...</span></p>
     </div>
   </div>
   <div class="grid grid-cols-2 md:grid-cols-4 gap-3 mb-4">
     <div class="bg-white rounded-2xl p-4 border border-gray-100 shadow-sm flex items-center gap-3">
-      <div class="w-10 h-10 bg-[#e8ecf4] rounded-xl flex items-center justify-center shrink-0">
-        <i class="fas fa-users text-[#1b2a4a] text-sm"></i>
+      <div class="w-10 h-10 bg-[#e8f1e9] rounded-xl flex items-center justify-center shrink-0">
+        <i class="fas fa-users text-[#434343] text-sm"></i>
       </div>
       <div>
         <p class="text-[10px] font-semibold text-gray-400 uppercase tracking-wider">Siswa</p>
@@ -16,8 +16,8 @@
       </div>
     </div>
     <div class="bg-white rounded-2xl p-4 border border-gray-100 shadow-sm flex items-center gap-3">
-      <div class="w-10 h-10 bg-[#e8ecf4] rounded-xl flex items-center justify-center shrink-0">
-        <i class="fas fa-chalkboard-teacher text-[#1b2a4a] text-sm"></i>
+      <div class="w-10 h-10 bg-[#e8f1e9] rounded-xl flex items-center justify-center shrink-0">
+        <i class="fas fa-chalkboard-teacher text-[#434343] text-sm"></i>
       </div>
       <div>
         <p class="text-[10px] font-semibold text-gray-400 uppercase tracking-wider">Guru</p>
@@ -25,8 +25,8 @@
       </div>
     </div>
     <div class="bg-white rounded-2xl p-4 border border-gray-100 shadow-sm flex items-center gap-3">
-      <div class="w-10 h-10 bg-[#e8ecf4] rounded-xl flex items-center justify-center shrink-0">
-        <i class="fas fa-user-graduate text-[#1b2a4a] text-sm"></i>
+      <div class="w-10 h-10 bg-[#e8f1e9] rounded-xl flex items-center justify-center shrink-0">
+        <i class="fas fa-user-graduate text-[#434343] text-sm"></i>
       </div>
       <div>
         <p class="text-[10px] font-semibold text-gray-400 uppercase tracking-wider">Alumni</p>
@@ -34,8 +34,8 @@
       </div>
     </div>
     <div class="bg-white rounded-2xl p-4 border border-gray-100 shadow-sm flex items-center gap-3">
-      <div class="w-10 h-10 bg-[#e8ecf4] rounded-xl flex items-center justify-center shrink-0">
-        <i class="fas fa-school text-[#1b2a4a] text-sm"></i>
+      <div class="w-10 h-10 bg-[#e8f1e9] rounded-xl flex items-center justify-center shrink-0">
+        <i class="fas fa-school text-[#434343] text-sm"></i>
       </div>
       <div>
         <p class="text-[10px] font-semibold text-gray-400 uppercase tracking-wider">Kelas</p>
@@ -53,7 +53,7 @@
         <div class="flex items-center gap-2">
           <div class="relative flex items-center">
             <i class="fas fa-calendar-alt text-[10px] text-gray-400 absolute left-2.5 pointer-events-none"></i>
-            <select onchange="setAdminSiswaPeriod(this.value)" class="appearance-none bg-white border border-gray-200 text-gray-700 text-[11px] font-bold rounded-lg pl-7 pr-7 py-2 shadow-sm focus:ring-2 focus:ring-[#b8c4d8] focus:border-[#5b7aaa] cursor-pointer hover:border-gray-300 transition-all">
+            <select onchange="setAdminSiswaPeriod(this.value)" class="appearance-none bg-white border border-gray-200 text-gray-700 text-[11px] font-bold rounded-lg pl-7 pr-7 py-2 shadow-sm focus:ring-2 focus:ring-[#bed2c4] focus:border-[#4a7456] cursor-pointer hover:border-gray-300 transition-all">
               <option value="harian" selected>Hari Ini</option>
               <option value="mingguan">Mingguan</option>
               <option value="bulanan">Bulanan</option>
@@ -74,7 +74,7 @@
         <div class="flex items-center gap-2">
           <div class="relative flex items-center">
             <i class="fas fa-calendar-alt text-[10px] text-gray-400 absolute left-2.5 pointer-events-none"></i>
-            <select onchange="setAdminGuruPeriod(this.value)" class="appearance-none bg-white border border-gray-200 text-gray-700 text-[11px] font-bold rounded-lg pl-7 pr-7 py-2 shadow-sm focus:ring-2 focus:ring-[#b8c4d8] focus:border-[#5b7aaa] cursor-pointer hover:border-gray-300 transition-all">
+            <select onchange="setAdminGuruPeriod(this.value)" class="appearance-none bg-white border border-gray-200 text-gray-700 text-[11px] font-bold rounded-lg pl-7 pr-7 py-2 shadow-sm focus:ring-2 focus:ring-[#bed2c4] focus:border-[#4a7456] cursor-pointer hover:border-gray-300 transition-all">
               <option value="harian" selected>Hari Ini</option>
               <option value="mingguan">Mingguan</option>
               <option value="bulanan">Bulanan</option>
@@ -87,6 +87,22 @@
       <div class="relative w-full h-[200px] sm:h-[240px] lg:h-[260px] min-w-0"><canvas id="adminAttendanceChartGuru"></canvas></div>
     </div>
   </div>
+  <div class="grid grid-cols-1 lg:grid-cols-2 gap-3 mb-3">
+    <div class="bg-white rounded-2xl p-4 border border-gray-100 shadow-sm min-w-0">
+      <div class="mb-3">
+        <h3 class="text-sm font-bold text-gray-800">Persentase Kehadiran Siswa</h3>
+        <p class="text-[10px] text-gray-400 mt-0.5" id="admSiswaPctSub">Rekap hari ini</p>
+      </div>
+      <div class="relative w-full h-[210px] sm:h-[230px] min-w-0"><canvas id="adminAttendancePctChart"></canvas></div>
+    </div>
+    <div class="bg-white rounded-2xl p-4 border border-gray-100 shadow-sm min-w-0">
+      <div class="mb-3">
+        <h3 class="text-sm font-bold text-gray-800">Persentase Kehadiran Guru</h3>
+        <p class="text-[10px] text-gray-400 mt-0.5" id="admGuruPctSub">Rekap hari ini</p>
+      </div>
+      <div class="relative w-full h-[210px] sm:h-[230px] min-w-0"><canvas id="adminAttendancePctChartGuru"></canvas></div>
+    </div>
+  </div>
   <div class="bg-white rounded-2xl p-4 border border-gray-100 shadow-sm mb-3 min-w-0">
     <div class="flex items-center justify-between mb-4">
       <div>
@@ -95,7 +111,7 @@
       </div>
       <div class="relative flex items-center">
         <i class="fas fa-filter text-[10px] text-gray-400 absolute left-2.5 pointer-events-none"></i>
-        <select id="admPayFilter" onchange="loadAdminPaymentChart()" class="appearance-none bg-white border border-gray-200 text-gray-700 text-[11px] font-bold rounded-lg pl-7 pr-7 py-2 shadow-sm focus:ring-2 focus:ring-[#b8c4d8] focus:border-[#5b7aaa] cursor-pointer hover:border-gray-300 transition-all">
+        <select id="admPayFilter" onchange="loadAdminPaymentChart()" class="appearance-none bg-white border border-gray-200 text-gray-700 text-[11px] font-bold rounded-lg pl-7 pr-7 py-2 shadow-sm focus:ring-2 focus:ring-[#bed2c4] focus:border-[#4a7456] cursor-pointer hover:border-gray-300 transition-all">
           <option value="">Semua Tagihan</option>
         </select>
         <i class="fas fa-chevron-down text-[9px] text-gray-400 absolute right-2.5 pointer-events-none"></i>
@@ -103,11 +119,11 @@
     </div>
     <div class="grid grid-cols-1 md:grid-cols-5 gap-4 items-center">
       <div class="md:col-span-2 space-y-3">
-        <div class="flex items-center gap-3 bg-[#e8ecf4] rounded-xl px-4 py-3 border border-[#d0d8e8]">
-          <span class="w-2.5 h-2.5 rounded-full bg-[#1b2a4a] shrink-0"></span>
+        <div class="flex items-center gap-3 bg-[#e8f1e9] rounded-xl px-4 py-3 border border-[#d4e4d7]">
+          <span class="w-2.5 h-2.5 rounded-full bg-[#14532d] shrink-0"></span>
           <div class="flex-1 min-w-0">
-            <p class="text-[10px] font-bold text-[#5b7aaa] uppercase tracking-wider">Sudah Dibayar</p>
-            <p id="admPayLunas" class="text-sm font-black text-[#152238] leading-tight truncate">—</p>
+            <p class="text-[10px] font-bold text-[#696969] uppercase tracking-wider">Sudah Dibayar</p>
+            <p id="admPayLunas" class="text-sm font-black text-[#313131] leading-tight truncate">—</p>
           </div>
         </div>
 
@@ -119,11 +135,11 @@
           </div>
         </div>
 
-        <div class="flex items-center gap-3 bg-[#e8ecf4] rounded-xl px-4 py-3 border border-[#d0d8e8]">
-          <span class="w-2.5 h-2.5 rounded-full bg-[#5b7aaa] shrink-0"></span>
+        <div class="flex items-center gap-3 bg-[#e8f1e9] rounded-xl px-4 py-3 border border-[#d4e4d7]">
+          <span class="w-2.5 h-2.5 rounded-full bg-[#4a7456] shrink-0"></span>
           <div class="flex-1 min-w-0">
-            <p class="text-[10px] font-bold text-[#5b7aaa] uppercase tracking-wider">Total Tagihan</p>
-            <p id="admPayTotal" class="text-sm font-black text-[#152238] leading-tight truncate">—</p>
+            <p class="text-[10px] font-bold text-[#696969] uppercase tracking-wider">Total Tagihan</p>
+            <p id="admPayTotal" class="text-sm font-black text-[#313131] leading-tight truncate">—</p>
           </div>
         </div>
       </div>
@@ -132,7 +148,7 @@
   </div>
   <div id="adminQuickAccess" class="bg-white dark:bg-gray-800 rounded-2xl p-4 border border-gray-100 dark:border-gray-700 shadow-sm">
     <div class="flex items-center gap-2 mb-3">
-      <i class="fas fa-bolt text-[#1b2a4a] dark:text-blue-300 text-[11px]"></i>
+      <i class="fas fa-bolt text-[#434343] dark:text-blue-300 text-[11px]"></i>
       <p class="text-[10px] font-bold text-gray-400 dark:text-gray-500 uppercase tracking-widest">Akses Cepat</p>
     </div>
     <div class="grid grid-cols-3 md:grid-cols-6 gap-2.5">

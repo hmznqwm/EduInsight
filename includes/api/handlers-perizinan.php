@@ -21,29 +21,40 @@ switch ($action) {
             try { $pdo->exec("ALTER TABLE perizinan_siswa ADD jenis VARCHAR(50) DEFAULT 'Izin'"); } catch(Exception $e) {}
             try { $pdo->exec("ALTER TABLE perizinan_siswa ADD catatan_admin VARCHAR(255) DEFAULT NULL"); } catch(Exception $e) {}
 
-            $token = $input['token'] ?? '';  // KEAMANAN: tidak membaca dari GET
+            $sess = $currentSession ?? requireAuth($pdo, $input, ['admin', 'guru', 'walikelas', 'siswa']);
             $p = (isset($input['izinData']) && is_array($input['izinData'])) ? $input['izinData'] : $input;
 
             $tanggal = trim($p['tanggal'] ?? $p['tanggalIzin'] ?? $input['tanggal'] ?? date('Y-m-d'));
             $jenis   = trim($p['jenis'] ?? $p['jenisIzin'] ?? $input['jenis'] ?? 'Izin');
             $alasan  = trim($p['alasan'] ?? $p['keterangan'] ?? $input['keterangan'] ?? $input['alasan'] ?? '');
             $mapel   = trim($p['mapel'] ?? $p['mataPelajaran'] ?? $input['mapel'] ?? $input['mataPelajaran'] ?? '');
+            if ($mapel === '') $mapel = 'Harian';
             $nisn    = trim($p['nisn'] ?? $input['nisn'] ?? '');
             $namaSiswa = trim($p['nama'] ?? $p['namaSiswa'] ?? $p['nama_siswa'] ?? $input['nama'] ?? $input['namaSiswa'] ?? '');
             $kelas   = trim($p['kelas'] ?? $input['kelas'] ?? '');
 
-            $sess = verifyToken($pdo, $token);
-            if ($sess && $sess['role'] === 'siswa') {
+            if ($sess['role'] === 'siswa') {
                 $nisn = $sess['identifier'];
+                $namaSiswa = '';
+                $kelas = '';
             }
 
-            if (!empty($nisn) && (empty($namaSiswa) || empty($kelas))) {
+            $sRow = null;
+            if (!empty($nisn)) {
                 $sStmt = $pdo->prepare("SELECT nama, kelas FROM siswa WHERE TRIM(nisn) = TRIM(?)");
                 $sStmt->execute([$nisn]);
                 $sRow = $sStmt->fetch();
                 if ($sRow) {
                     if (empty($namaSiswa)) $namaSiswa = $sRow['nama'];
                     if (empty($kelas)) $kelas = $sRow['kelas'];
+                }
+            }
+
+            if (in_array($sess['role'], ['guru', 'walikelas'], true)) {
+                $aksesAj = guruAksesKelasMapel($pdo, $sess);
+                $kelasAktual = ($sRow && !empty($sRow['kelas'])) ? $sRow['kelas'] : $kelas;
+                if (empty($aksesAj) || !guruBolehAksesKelas($aksesAj, $kelas) || !guruBolehAksesKelas($aksesAj, $kelasAktual)) {
+                    sendJson(['success' => false, 'message' => 'Akses ditolak: siswa bukan di kelas yang Anda ampu.']);
                 }
             }
 
@@ -61,8 +72,7 @@ switch ($action) {
             try { $pdo->exec("ALTER TABLE perizinan_siswa ADD jenis VARCHAR(50) DEFAULT 'Izin'"); } catch(Exception $e) {}
             try { $pdo->exec("ALTER TABLE perizinan_siswa ADD catatan_admin VARCHAR(255) DEFAULT NULL"); } catch(Exception $e) {}
 
-            $token = $input['token'] ?? '';  // KEAMANAN: tidak membaca dari GET
-            $sess = verifyToken($pdo, $token);
+            $sess = $currentSession ?? requireAuth($pdo, $input);
             $kelas = $_GET['kelas'] ?? $input['kelas'] ?? null;
             $bulan = $_GET['bulan'] ?? $input['bulan'] ?? null;
             $status = $_GET['status'] ?? $input['status'] ?? null;
@@ -84,17 +94,25 @@ switch ($action) {
                 // dari data guru saat ini: kelas_wali (jika walikelas) + semua kelas
                 // yang dia ajar (guru_mengajar) - mendukung guru dgn >1 kelas.
                 $guruClasses = array_map(fn($m) => $m['kelas'], getMengajarByNip($pdo, $sess['identifier']));
-                $waliStmt = $pdo->prepare("SELECT kelas_wali FROM users WHERE username = ?");
-                $waliStmt->execute([$sess['identifier']]);
+                $waliStmt = $pdo->prepare("SELECT kelas_wali FROM users WHERE username = ? OR nip = ?");
+                $waliStmt->execute([$sess['identifier'], $sess['identifier']]);
                 $kw = $waliStmt->fetchColumn();
                 if (!empty($kw)) $guruClasses[] = $kw;
+                try {
+                    $kmStmt = $pdo->prepare("SELECT nama_kelas FROM kelas_master WHERE wali_kelas = ?");
+                    $kmStmt->execute([$sess['identifier']]);
+                    foreach ($kmStmt->fetchAll(PDO::FETCH_COLUMN) as $kmC) {
+                        if (!empty($kmC)) $guruClasses[] = $kmC;
+                    }
+                } catch (Exception $e) {}
                 $guruClasses = array_values(array_unique(array_filter(array_map('trim', $guruClasses))));
-                if (!empty($guruClasses)) {
-                    $inQ = implode(',', array_fill(0, count($guruClasses), '?'));
-                    $sql .= " AND (p.kelas IN ($inQ) OR s.kelas IN ($inQ))";
-                    foreach ($guruClasses as $gc) { $params[] = $gc; }
-                    foreach ($guruClasses as $gc) { $params[] = $gc; }
+                if (empty($guruClasses)) {
+                    sendJson(['success' => true, 'data' => [], 'allData' => []]);
                 }
+                $inQ = implode(',', array_fill(0, count($guruClasses), '?'));
+                $sql .= " AND (p.kelas IN ($inQ) OR s.kelas IN ($inQ))";
+                foreach ($guruClasses as $gc) { $params[] = $gc; }
+                foreach ($guruClasses as $gc) { $params[] = $gc; }
             }
 
             if ($kelas && trim($kelas) !== '') {
@@ -143,11 +161,24 @@ switch ($action) {
             break;
 
         case 'updateStatusPerizinanSiswa':
-            requireAuth($pdo, $input, ['admin', 'guru', 'walikelas']);
+            $sessUpdIz = $currentSession ?? requireAuth($pdo, $input, ['admin', 'guru', 'walikelas']);
             $id = $input['id'] ?? $input['rowId'] ?? null;
             $status = $input['statusIzin'] ?? $input['status'] ?? 'Disetujui';
             $catatan = $input['catatanAdmin'] ?? $input['catatan'] ?? '';
             if ($id) {
+                $pzCheck = $pdo->prepare("SELECT p.*, s.kelas AS siswa_kelas FROM perizinan_siswa p LEFT JOIN siswa s ON TRIM(p.nisn) = TRIM(s.nisn) WHERE p.id = ?");
+                $pzCheck->execute([$id]);
+                $pRowExisting = $pzCheck->fetch();
+                if (!$pRowExisting) {
+                    sendJson(['success' => false, 'message' => 'Data izin siswa tidak ditemukan']);
+                }
+                if (in_array($sessUpdIz['role'], ['guru', 'walikelas'], true)) {
+                    $aksesUpdIz = guruAksesKelasMapel($pdo, $sessUpdIz);
+                    $kelasTarget = trim($pRowExisting['kelas'] ?? '') ?: trim($pRowExisting['siswa_kelas'] ?? '');
+                    if (empty($aksesUpdIz) || !guruBolehAksesKelas($aksesUpdIz, $kelasTarget)) {
+                        sendJson(['success' => false, 'message' => 'Akses ditolak: siswa bukan di kelas yang Anda ampu.']);
+                    }
+                }
                 $upd = $pdo->prepare("UPDATE perizinan_siswa SET status_izin = ?, catatan_admin = ? WHERE id = ?");
                 $upd->execute([$status, $catatan, $id]);
 
@@ -180,6 +211,19 @@ switch ($action) {
                             $delAbs = $pdo->prepare("DELETE FROM absensi WHERE (TRIM(nisn) = TRIM(?) OR TRIM(nama) = TRIM(?)) AND tanggal = ? AND status IN ('Sakit', 'Izin')");
                             $delAbs->execute([$nisn, $namaSiswa, $tgl]);
                         }
+                        if ($nisn !== '' && ($status === 'Disetujui' || $status === 'Ditolak' || strpos($status, 'Setujui') !== false)) {
+                            $labelStatus = (strpos($status, 'Setujui') !== false || $status === 'Disetujui') ? 'Disetujui' : 'Ditolak';
+                            $noteTxt = trim($catatan) !== '' ? " Catatan: {$catatan}." : '';
+                            createNotification(
+                                $pdo,
+                                'user',
+                                $nisn,
+                                'izin',
+                                "Pengajuan {$jenis} {$labelStatus}",
+                                "Pengajuan {$jenis} Anda untuk tanggal {$tgl} telah {$labelStatus}.{$noteTxt}",
+                                $sessUpdIz['role'] === 'admin' ? 'Admin' : 'Guru / Wali Kelas'
+                            );
+                        }
                     }
                 } catch(Exception $e) {}
             }
@@ -187,15 +231,21 @@ switch ($action) {
             break;
 
         case 'deletePerizinanSiswa':
-            $sessDelIz = requireAuth($pdo, $input, ['admin', 'guru', 'walikelas', 'siswa']);
+            $sessDelIz = $currentSession ?? requireAuth($pdo, $input, ['admin', 'guru', 'walikelas', 'siswa']);
             $id = $input['id'] ?? $input['rowId'] ?? $_GET['id'] ?? null;
             if ($id) {
-                $pz = $pdo->prepare("SELECT * FROM perizinan_siswa WHERE id = ?");
+                $pz = $pdo->prepare("SELECT p.*, s.kelas AS siswa_kelas FROM perizinan_siswa p LEFT JOIN siswa s ON TRIM(p.nisn) = TRIM(s.nisn) WHERE p.id = ?");
                 $pz->execute([$id]);
                 $pRow = $pz->fetch();
                 if ($sessDelIz['role'] === 'siswa') {
                     if (!$pRow || trim($pRow['nisn'] ?? '') !== $sessDelIz['identifier'] || ($pRow['status_izin'] ?? '') !== 'Menunggu') {
                         sendJson(['success' => false, 'message' => 'Akses ditolak: izin tidak ditemukan atau sudah diproses.']);
+                    }
+                } elseif (in_array($sessDelIz['role'], ['guru', 'walikelas'], true)) {
+                    $aksesDelIz = guruAksesKelasMapel($pdo, $sessDelIz);
+                    $kelasTarget = $pRow ? (trim($pRow['kelas'] ?? '') ?: trim($pRow['siswa_kelas'] ?? '')) : '';
+                    if (!$pRow || empty($aksesDelIz) || !guruBolehAksesKelas($aksesDelIz, $kelasTarget)) {
+                        sendJson(['success' => false, 'message' => 'Akses ditolak: izin bukan pada kelas yang Anda ampu.']);
                     }
                 }
                 try {
@@ -225,7 +275,7 @@ switch ($action) {
                 `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP
             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
 
-            $token = $input['token'] ?? '';  // KEAMANAN: tidak membaca dari GET
+            $sess = $currentSession ?? requireAuth($pdo, $input, ['admin', 'guru', 'walikelas']);
             $p = (isset($input['izinData']) && is_array($input['izinData'])) ? $input['izinData'] : $input;
 
             $jenis = trim($p['jenis'] ?? $p['jenisIzin'] ?? $input['jenis'] ?? 'Izin');
@@ -235,28 +285,26 @@ switch ($action) {
             $nipInput  = trim($p['nip'] ?? $input['nip'] ?? '');
             $jabatanInput = trim($p['jabatan'] ?? $input['jabatan'] ?? '');
 
-            $nip = $nipInput; $namaGuru = $namaInput; $jabatan = $jabatanInput;
-            if ($token) {
-                $sess = verifyToken($pdo, $token);
-                if ($sess) {
-                    $identifier = $sess['identifier'];
-                    $gStmt = $pdo->prepare("SELECT * FROM profil_guru WHERE TRIM(nip) = TRIM(?) OR LOWER(TRIM(nama_guru)) = LOWER(TRIM(?))");
-                    $gStmt->execute([$identifier, $identifier]);
-                    $gData = $gStmt->fetch();
-                    if ($gData) {
-                        if (empty($nip)) $nip = $gData['nip'];
-                        if (empty($namaGuru)) $namaGuru = $gData['nama_guru'];
-                        if (empty($jabatan)) $jabatan = $gData['jabatan'] ?? 'Guru';
-                    } else {
-                        $uStmt = $pdo->prepare("SELECT * FROM users WHERE TRIM(username) = TRIM(?)");
-                        $uStmt->execute([$identifier]);
-                        $uData = $uStmt->fetch();
-                        if ($uData) {
-                            if (empty($namaGuru)) $namaGuru = $uData['nama_lengkap'] ?? $uData['nama'] ?? $uData['username'];
-                            if (empty($nip)) $nip = $uData['username'];
-                            if (empty($jabatan)) $jabatan = ucfirst($uData['role'] ?? 'Guru');
-                        }
-                    }
+            $isAdminIzin = ($sess['role'] === 'admin');
+            $nip = $isAdminIzin ? $nipInput : '';
+            $namaGuru = $isAdminIzin ? $namaInput : '';
+            $jabatan = $isAdminIzin ? $jabatanInput : '';
+            $identifier = $sess['identifier'];
+            $gStmt = $pdo->prepare("SELECT * FROM profil_guru WHERE TRIM(nip) = TRIM(?) OR LOWER(TRIM(nama_guru)) = LOWER(TRIM(?))");
+            $gStmt->execute([$identifier, $identifier]);
+            $gData = $gStmt->fetch();
+            if ($gData) {
+                if (empty($nip)) $nip = $gData['nip'];
+                if (empty($namaGuru)) $namaGuru = $gData['nama_guru'];
+                if (empty($jabatan)) $jabatan = $gData['jabatan'] ?? 'Guru';
+            } else {
+                $uStmt = $pdo->prepare("SELECT * FROM users WHERE TRIM(username) = TRIM(?)");
+                $uStmt->execute([$identifier]);
+                $uData = $uStmt->fetch();
+                if ($uData) {
+                    if (empty($namaGuru)) $namaGuru = $uData['nama_lengkap'] ?? $uData['nama'] ?? $uData['username'];
+                    if (empty($nip)) $nip = $uData['username'];
+                    if (empty($jabatan)) $jabatan = ucfirst($uData['role'] ?? 'Guru');
                 }
             }
 
@@ -282,8 +330,7 @@ switch ($action) {
                 `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP
             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
 
-            $token = $input['token'] ?? '';  // KEAMANAN: tidak membaca dari GET
-            $sess = verifyToken($pdo, $token);
+            $sess = $currentSession ?? requireAuth($pdo, $input);
             $status = $input['status'] ?? $_GET['status'] ?? '';
             $bulan = $input['bulan'] ?? $_GET['bulan'] ?? '';
 
@@ -331,12 +378,12 @@ switch ($action) {
                     'catatanAdmin' => $r['catatan_admin'] ?? ''
                 ];
             }, $rows);
-            $canSeeAll = (!$sess || $sess['role'] === 'admin' || $sess['role'] === 'kepsek');
+            $canSeeAll = in_array($sess['role'], ['admin', 'kepsek', 'wakel'], true);
             sendJson(['success' => true, 'data' => $data, 'allData' => $data, 'canSeeAll' => $canSeeAll]);
             break;
 
         case 'updateStatusPerizinan':
-            requireAuth($pdo, $input, ['admin']);
+            requireAuth($pdo, $input, ['admin', 'kepsek', 'sekretaris']);
             $id = $input['id'] ?? $input['rowId'] ?? null;
             $status = $input['status'] ?? $input['statusIzin'] ?? 'Menunggu';
             $catatan = $input['catatan'] ?? $input['catatanAdmin'] ?? '';
@@ -371,6 +418,19 @@ switch ($action) {
                             $delAbsG = $pdo->prepare("DELETE FROM absensi_guru WHERE (TRIM(nip) = TRIM(?) OR TRIM(nama_guru) = TRIM(?)) AND tanggal = ? AND status IN ('Sakit', 'Izin')");
                             $delAbsG->execute([$nip, $namaGuru, $tgl]);
                         }
+                        if ($nip !== '' && ($status === 'Disetujui' || $status === 'Ditolak' || strpos($status, 'Setujui') !== false)) {
+                            $labelStatusG = (strpos($status, 'Setujui') !== false || $status === 'Disetujui') ? 'Disetujui' : 'Ditolak';
+                            $noteTxtG = trim($catatan) !== '' ? " Catatan: {$catatan}." : '';
+                            createNotification(
+                                $pdo,
+                                'user',
+                                $nip,
+                                'izin',
+                                "Perizinan Guru {$labelStatusG}",
+                                "Pengajuan {$jenis} Anda untuk tanggal {$tgl} telah {$labelStatusG}.{$noteTxtG}",
+                                'Admin'
+                            );
+                        }
                     }
                 } catch(Exception $e) {}
             }
@@ -378,12 +438,22 @@ switch ($action) {
             break;
 
         case 'deletePerizinan':
+            $sessDelG = requireAuth($pdo, $input, ['admin', 'guru', 'walikelas']);
             $id = $input['id'] ?? $input['rowId'] ?? $_GET['id'] ?? null;
             if ($id) {
+                $pzG = $pdo->prepare("SELECT * FROM perizinan_guru WHERE id = ?");
+                $pzG->execute([$id]);
+                $gRow = $pzG->fetch();
+                if ($sessDelG['role'] !== 'admin') {
+                    $stOwn = $pdo->prepare("SELECT username, nip FROM users WHERE username = ? OR nip = ? LIMIT 1");
+                    $stOwn->execute([$sessDelG['identifier'], $sessDelG['identifier']]);
+                    $uOwn = $stOwn->fetch();
+                    $ownIds = array_filter([trim($sessDelG['identifier']), trim($uOwn['username'] ?? ''), trim($uOwn['nip'] ?? '')]);
+                    if (!$gRow || !in_array(trim($gRow['nip'] ?? ''), $ownIds, true) || ($gRow['status'] ?? '') !== 'Menunggu') {
+                        sendJson(['success' => false, 'message' => 'Akses ditolak: izin tidak ditemukan atau sudah diproses.']);
+                    }
+                }
                 try {
-                    $pzG = $pdo->prepare("SELECT * FROM perizinan_guru WHERE id = ?");
-                    $pzG->execute([$id]);
-                    $gRow = $pzG->fetch();
                     if ($gRow) {
                         $delAbsG = $pdo->prepare("DELETE FROM absensi_guru WHERE (TRIM(nip) = TRIM(?) OR TRIM(nama_guru) = TRIM(?)) AND tanggal = ? AND status IN ('Sakit', 'Izin')");
                         $delAbsG->execute([trim($gRow['nip'] ?? ''), trim($gRow['nama_guru'] ?? ''), $gRow['tanggal']]);

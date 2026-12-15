@@ -1,4 +1,12 @@
 <?php
+function attendanceNow(): DateTimeImmutable {
+    return new DateTimeImmutable('now', new DateTimeZone('Asia/Jakarta'));
+}
+
+function attendanceWeeklyHoliday(array $schedule, int $weekday): bool {
+    return isset($schedule[$weekday]) ? !empty($schedule[$weekday]['libur']) : $weekday === 5;
+}
+
 function sendJson($data) {
     header('Content-Type: application/json; charset=utf-8');
     echo json_encode($data, JSON_UNESCAPED_UNICODE);
@@ -12,6 +20,34 @@ function sendUnauthorized($msg = 'Sesi berakhir. Silakan login ulang.') {
     exit();
 }
 
+function siakadIsHttps(): bool {
+    if (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') return true;
+    if (!empty($_SERVER['HTTP_X_FORWARDED_PROTO']) && strtolower((string)$_SERVER['HTTP_X_FORWARDED_PROTO']) === 'https') return true;
+    return (int)($_SERVER['SERVER_PORT'] ?? 0) === 443;
+}
+
+function setAuthCookie(string $token, int $ttlSeconds = 86400): void {
+    if (PHP_SAPI === 'cli' || headers_sent()) return;
+    setcookie('siakad_token', $token, [
+        'expires'  => time() + $ttlSeconds,
+        'path'     => '/',
+        'secure'   => siakadIsHttps(),
+        'httponly' => true,
+        'samesite' => 'Lax',
+    ]);
+}
+
+function clearAuthCookie(): void {
+    if (PHP_SAPI === 'cli' || headers_sent()) return;
+    setcookie('siakad_token', '', [
+        'expires'  => time() - 3600,
+        'path'     => '/',
+        'secure'   => siakadIsHttps(),
+        'httponly' => true,
+        'samesite' => 'Lax',
+    ]);
+}
+
 function verifyToken($pdo, $token) {
     if (!$token) return null;
     // Validasi format token sebelum query DB — cegah injection & query tak perlu
@@ -19,10 +55,13 @@ function verifyToken($pdo, $token) {
     $stmt = $pdo->prepare("SELECT * FROM sessions WHERE token = ? AND expiry > NOW()");
     $stmt->execute([$token]);
     $sess = $stmt->fetch();
-    if ($sess) {
-        // Sliding expiry: perpanjang sesi 24 jam setiap kali token dipakai
+    if ($sess && strtotime($sess['expiry']) < time() + 23 * 3600 + 55 * 60) {
+        // Gabungkan banyak request dashboard dalam satu pembaruan masa sesi.
         $newExpiry = date('Y-m-d H:i:s', strtotime('+24 hours'));
         $pdo->prepare("UPDATE sessions SET expiry = ? WHERE token = ?")->execute([$newExpiry, $token]);
+        if (!empty($_COOKIE['siakad_token']) && $_COOKIE['siakad_token'] === $token) {
+            setAuthCookie($token, 86400);
+        }
     }
     return $sess;
 }
@@ -31,9 +70,11 @@ function verifyToken($pdo, $token) {
 // Panggil di awal setiap case yang butuh sesi valid.
 // $allowedRoles: null = semua role boleh; array = hanya role tertentu.
 function requireAuth($pdo, $input, $allowedRoles = null) {
-    // KEAMANAN: token hanya dari body JSON atau Authorization header, TIDAK dari GET param (mencegah token bocor di server log)
+    // KEAMANAN: token diprioritaskan dari HttpOnly cookie, lalu body JSON / Authorization header (TIDAK dari GET param)
     $token = '';
-    if (!empty($input['token'])) {
+    if (!empty($_COOKIE['siakad_token'])) {
+        $token = $_COOKIE['siakad_token'];
+    } elseif (!empty($input['token'])) {
         $token = $input['token'];
     } elseif (!empty($_SERVER['HTTP_AUTHORIZATION'])) {
         // Support "Bearer <token>" format
@@ -55,6 +96,7 @@ function requireAuth($pdo, $input, $allowedRoles = null) {
     $token = trim($token);
     $sess  = verifyToken($pdo, $token);
     if (!$sess) {
+        clearAuthCookie();
         sendUnauthorized('Sesi berakhir. Silakan login ulang.');
     }
     if ($allowedRoles !== null && !in_array($sess['role'], (array)$allowedRoles, true)) {
@@ -64,23 +106,34 @@ function requireAuth($pdo, $input, $allowedRoles = null) {
 }
 
 
-// Daftarkan akun User untuk setiap guru di Data Guru (profil_guru) yang belum
-// punya akun. Username = NIP, password default = NIP (hash).
-function syncGuruUserAccounts($pdo) {
-    try {
-        $rows = $pdo->query("SELECT nip, nama_guru FROM profil_guru WHERE nip IS NOT NULL AND TRIM(nip) <> ''")->fetchAll();
-        foreach ($rows as $r) {
-            $nip = trim($r['nip']);
-            $chk = $pdo->prepare("SELECT id FROM users WHERE username = ? OR nip = ?");
-            $chk->execute([$nip, $nip]);
-            if ($chk->fetch()) continue;
-            $ins = $pdo->prepare("INSERT INTO users (username, password, role, kelas, nip) VALUES (?, ?, 'guru', '', ?)");
-            $ins->execute([$nip, password_hash($nip, PASSWORD_DEFAULT), $nip]);
-        }
-        return true;
-    } catch (Exception $e) {
-        return false;
+// NISN/NIP adalah ID login. Email kontak tetap opsional.
+function passwordFromBirthDate($date): ?string {
+    if (!is_string($date) || !preg_match('/^(\d{4})-(\d{2})-(\d{2})$/D', $date, $parts)) return null;
+    if (!checkdate((int)$parts[2], (int)$parts[3], (int)$parts[1]) || $date > date('Y-m-d')) return null;
+    return $parts[3] . $parts[2] . $parts[1];
+}
+
+function createTeacherLogin($pdo, string $nip, string $name, ?string $birthDate): bool {
+    $check = $pdo->prepare("SELECT role, username, nip FROM users WHERE username = ? OR nip = ?");
+    $check->execute([$nip, $nip]);
+    $matches = $check->fetchAll();
+    if ($matches) {
+        if (count($matches) === 1 && in_array($matches[0]['role'], ['guru','walikelas','kepsek','wakel'], true)
+            && ($matches[0]['nip'] === $nip || empty($matches[0]['nip']))) return false;
+        throw new DomainException('NIP sudah dipakai oleh akun lain.');
     }
+
+    $student = $pdo->prepare("SELECT 1 FROM siswa WHERE nisn = ? LIMIT 1");
+    $student->execute([$nip]);
+    if ($student->fetchColumn()) throw new DomainException('NIP sudah dipakai sebagai NISN siswa.');
+
+    // Profil lama tanpa tanggal lahir dapat tetap memakai Google yang sudah ditautkan.
+    // Akun tanpa tanggal lahir tidak mempunyai sandi standar yang bisa ditebak.
+    $password = passwordFromBirthDate($birthDate);
+    $hash = $password === null ? '' : password_hash($password, PASSWORD_DEFAULT);
+    $insert = $pdo->prepare("INSERT INTO users (username, password, role, kelas, nip, nama) VALUES (?, ?, 'guru', '', ?, ?)");
+    $insert->execute([$nip, $hash, $nip, $name]);
+    return true;
 }
 
 // Cek apakah user berhak menginput/mengubah nilai untuk kombinasi kelas+mapel tertentu.
@@ -110,21 +163,36 @@ function guruCanInputNilai($pdo, $sess, $kelas, $mapel) {
 function guruAksesKelasMapel($pdo, $sess) {
     if (!$sess) return [];
     $role = $sess['role'] ?? '';
-    if ($role === 'walikelas') {
-        $stmt = $pdo->prepare("SELECT kelas_wali FROM users WHERE username = ? OR nip = ?");
-        $stmt->execute([$sess['identifier'], $sess['identifier']]);
-        $kw = trim((string)$stmt->fetchColumn());
-        if ($kw === '') return [];
-        return [$kw => ['*']];
-    }
-    if ($role !== 'guru') return [];
+    if ($role !== 'guru' && $role !== 'walikelas') return [];
+
+    $ident = trim((string)($sess['identifier'] ?? ''));
     $map = [];
-    foreach (getMengajarByNip($pdo, $sess['identifier']) as $a) {
+    foreach (getMengajarByNip($pdo, $ident) as $a) {
         $k = trim((string)$a['kelas']);
         $m = trim((string)$a['mata_pelajaran']);
         if ($k === '' || $m === '') continue;
         $map[$k][] = $m;
     }
+
+    // Jika guru ini ditunjuk sebagai Wali Kelas di Manajemen Kelas (atau users.kelas_wali),
+    // beri akses penuh semua mapel ['*'] di kelas perwaliannya sekaligus tetap membawa akses guru_mengajar.
+    if ($ident !== '') {
+        try {
+            $stKm = $pdo->prepare("SELECT nama_kelas FROM kelas_master WHERE wali_kelas = ?");
+            $stKm->execute([$ident]);
+            foreach ($stKm->fetchAll(PDO::FETCH_COLUMN) as $kmKelas) {
+                $km = trim((string)$kmKelas);
+                if ($km !== '') $map[$km] = ['*'];
+            }
+        } catch (Exception $e) {}
+        try {
+            $stmt = $pdo->prepare("SELECT kelas_wali FROM users WHERE username = ? OR nip = ?");
+            $stmt->execute([$ident, $ident]);
+            $kw = trim((string)$stmt->fetchColumn());
+            if ($kw !== '') $map[$kw] = ['*'];
+        } catch (Exception $e) {}
+    }
+
     return $map;
 }
 
@@ -310,7 +378,8 @@ function getMengajarByNip($pdo, $nip) {    if (!$nip) return [];
 // agar kode lama yang masih membaca kolom tunggal itu tetap jalan.
 function saveMengajarForNip($pdo, $nip, $assignments) {
     // $assignments = array of ['kelas' => ..., 'mata_pelajaran' => ...]
-    $pdo->beginTransaction();
+    $ownsTransaction = !$pdo->inTransaction();
+    if ($ownsTransaction) $pdo->beginTransaction();
     try {
         $pdo->prepare("DELETE FROM guru_mengajar WHERE nip = ?")->execute([$nip]);
         $ins = $pdo->prepare("INSERT IGNORE INTO guru_mengajar (nip, kelas, mata_pelajaran) VALUES (?, ?, ?)");
@@ -340,10 +409,10 @@ function saveMengajarForNip($pdo, $nip, $assignments) {
         if ($pgRow->fetch()) {
             $pdo->prepare("UPDATE profil_guru SET mata_pelajaran = ? WHERE nip = ?")->execute([$mapelCsv, $nip]);
         }
-        $pdo->commit();
+        if ($ownsTransaction) $pdo->commit();
         return true;
     } catch (Exception $e) {
-        $pdo->rollBack();
+        if ($ownsTransaction) $pdo->rollBack();
         throw $e;
     }
 }
@@ -361,8 +430,10 @@ function terimaPendaftar($pdo, $p) {
             return ['ok' => false, 'message' => 'NISN ' . $nisn . ' sudah terdaftar di data siswa'];
         }
     }
-    // PERBAIKAN: tanggal_lahir NULL-safe (kosong → NULL agar tidak error di kolom DATE)
-    $tglLahir = !empty($p['tanggal_lahir']) ? $p['tanggal_lahir'] : null;
+    $tglLahir = $p['tanggal_lahir'] ?? null;
+    if ($nisn === '' || passwordFromBirthDate($tglLahir) === null) {
+        return ['ok' => false, 'message' => 'Lengkapi NISN dan tanggal lahir pendaftar terlebih dahulu.'];
+    }
 
     $ins = $pdo->prepare("INSERT INTO siswa (nama, nisn, jenis_kelamin, tempat_lahir, tanggal_lahir, agama, nama_ayah, nama_ibu, no_hp, email, alamat, kelas, status_siswa) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'aktif')");
     // Gunakan assigned_kelas jika admin sudah menentukan, fallback ke kelas_minat
@@ -377,21 +448,10 @@ function terimaPendaftar($pdo, $p) {
         $p['nama_ayah'] ?? '',
         $p['nama_ibu'] ?? '',
         $p['no_hp'] ?? '',
-        $p['email'] ?? '',
+        ($p['email'] ?? '') ?: null,
         $p['alamat'] ?? '',
         $kelasAktual
     ]);
-    if ($nisn !== '') {
-        $cekU = $pdo->prepare("SELECT id FROM users WHERE username = ?");
-        $cekU->execute([$nisn]);
-        if (!$cekU->fetch()) {
-            // PERBAIKAN KEAMANAN: password default siswa di-hash (bukan plaintext)
-            $defaultPass = $tglLahir ? date('dmY', strtotime($tglLahir)) : $nisn;
-            $hashedPass  = password_hash($defaultPass, PASSWORD_DEFAULT);
-            $pdo->prepare("INSERT INTO users (username, password, role, kelas, nip, nama) VALUES (?, ?, 'siswa', ?, NULL, ?)")
-                ->execute([$nisn, $hashedPass, $kelasAktual, $p['nama']]);
-        }
-    }
     return ['ok' => true];
 }
 
@@ -402,29 +462,7 @@ function validateNisnExternal($pdo, $nisn, $namaIbu) {
     if (!preg_match('/^[0-9]{10}$/', $nisn)) {
         return ['success' => false, 'message' => 'Format salah: NISN wajib berupa 10 digit angka.'];
     }
-
-    $cleanIbu = strtolower(trim($namaIbu));
-    
-    try {
-        $stmt = $pdo->prepare("SELECT * FROM `ref_nisn` WHERE nisn = ?");
-        $stmt->execute([$nisn]);
-        $row = $stmt->fetch();
-        
-        if ($row) {
-            if (strtolower(trim($row['nama_ibu'])) === $cleanIbu) {
-                return ['success' => true, 'message' => 'Validasi NISN Berhasil'];
-            } else {
-                return ['success' => false, 'message' => 'Validasi Gagal: Nama Ibu Kandung tidak cocok dengan data NISN terdaftar.'];
-            }
-        }
-    } catch (Exception $e) {
-        // Fallback jika database bermasalah
-    }
-
-    return [
-        'success' => false,
-        'message' => 'Validasi Gagal: Nomor NISN tidak terdaftar di database referensi nasional.'
-    ];
+    return ['success' => true, 'message' => 'Format NISN valid'];
 }
 
 
@@ -456,8 +494,8 @@ function getGooglePublicJwks($forceRefresh = false) {
                 CURLOPT_RETURNTRANSFER => true,
                 CURLOPT_TIMEOUT        => 3,
                 CURLOPT_CONNECTTIMEOUT => 2,
-                CURLOPT_SSL_VERIFYPEER => false,
-                CURLOPT_SSL_VERIFYHOST => 0,
+                CURLOPT_SSL_VERIFYPEER => true,
+                CURLOPT_SSL_VERIFYHOST => 2,
                 CURLOPT_USERAGENT      => 'SIAKAD-GoogleAuth/1.0'
             ]);
             $resp = curl_exec($ch);
@@ -470,7 +508,7 @@ function getGooglePublicJwks($forceRefresh = false) {
         if ($json === false && ini_get('allow_url_fopen')) {
             $ctx = stream_context_create([
                 'http' => ['timeout' => 3, 'user_agent' => 'SIAKAD-GoogleAuth/1.0'],
-                'ssl'  => ['verify_peer' => false, 'verify_peer_name' => false]
+                'ssl'  => ['verify_peer' => true, 'verify_peer_name' => true]
             ]);
             $resp = @file_get_contents('https://www.googleapis.com/oauth2/v3/certs', false, $ctx);
             if (is_string($resp)) $json = $resp;
@@ -577,8 +615,8 @@ function verifyGoogleIdTokenSecure($idToken, $clientId) {
             CURLOPT_RETURNTRANSFER => true,
             CURLOPT_TIMEOUT        => 4,
             CURLOPT_CONNECTTIMEOUT => 2,
-            CURLOPT_SSL_VERIFYPEER => false,
-            CURLOPT_SSL_VERIFYHOST => 0
+            CURLOPT_SSL_VERIFYPEER => true,
+            CURLOPT_SSL_VERIFYHOST => 2
         ]);
         $resp = curl_exec($ch);
         $code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
@@ -592,7 +630,7 @@ function verifyGoogleIdTokenSecure($idToken, $clientId) {
                 $expOk = (int)($info['exp'] ?? 0) > (time() - 60);
                 $emailVal = strtolower(trim($info['email'] ?? ''));
                 $emailOk = filter_var($emailVal, FILTER_VALIDATE_EMAIL) !== false;
-                $verOk = (($info['email_verified'] ?? 'true') === true || ($info['email_verified'] ?? 'true') === 'true' || ($info['email_verified'] ?? '') === 1);
+                $verOk = (($info['email_verified'] ?? false) === true || ($info['email_verified'] ?? false) === 'true' || ($info['email_verified'] ?? false) === 1);
 
                 if ($audOk && $issOk && $expOk && $emailOk && $verOk) {
                     return [
@@ -683,5 +721,85 @@ function rsaJwkToPem($n, $e) {
     $spkiBody = $oid . $bit;
     $spki = "\x30" . $lenEnc(strlen($spkiBody)) . $spkiBody;
     return "-----BEGIN PUBLIC KEY-----\n" . chunk_split(base64_encode($spki), 64, "\n") . "-----END PUBLIC KEY-----\n";
+}
+
+function ensureNotifikasiTable($pdo) {
+    static $ready = false;
+    if ($ready) return;
+    try {
+        $pdo->exec("CREATE TABLE IF NOT EXISTS `notifikasi` (
+            `id` INT AUTO_INCREMENT PRIMARY KEY,
+            `target_type` VARCHAR(20) NOT NULL DEFAULT 'user',
+            `target_identifier` VARCHAR(100) DEFAULT NULL,
+            `kategori` VARCHAR(40) NOT NULL DEFAULT 'info',
+            `judul` VARCHAR(160) NOT NULL,
+            `pesan` TEXT NOT NULL,
+            `pengirim` VARCHAR(120) NOT NULL DEFAULT 'Sistem',
+            `dedupe_key` VARCHAR(120) DEFAULT NULL,
+            `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            KEY `idx_notif_target` (`target_type`, `target_identifier`),
+            KEY `idx_notif_created` (`created_at`),
+            UNIQUE KEY `uq_notif_dedupe` (`dedupe_key`)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+        $pdo->exec("CREATE TABLE IF NOT EXISTS `notifikasi_baca` (
+            `notif_id` INT NOT NULL,
+            `user_key` VARCHAR(120) NOT NULL,
+            `read_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            PRIMARY KEY (`notif_id`, `user_key`)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+        $ready = true;
+    } catch (Throwable $e) {}
+}
+
+function createNotification($pdo, $targetType, $targetIdentifier, $kategori, $judul, $pesan, $pengirim = 'Sistem', $dedupeKey = null) {
+    try {
+        ensureNotifikasiTable($pdo);
+        if ($dedupeKey !== null) {
+            $stmt = $pdo->prepare("INSERT IGNORE INTO notifikasi (target_type, target_identifier, kategori, judul, pesan, pengirim, dedupe_key) VALUES (?, ?, ?, ?, ?, ?, ?)");
+            $stmt->execute([$targetType, $targetIdentifier, $kategori, $judul, $pesan, $pengirim, $dedupeKey]);
+        } else {
+            $stmt = $pdo->prepare("INSERT INTO notifikasi (target_type, target_identifier, kategori, judul, pesan, pengirim) VALUES (?, ?, ?, ?, ?, ?)");
+            $stmt->execute([$targetType, $targetIdentifier, $kategori, $judul, $pesan, $pengirim]);
+        }
+    } catch (Throwable $e) {}
+}
+
+function createNotificationForRoles($pdo, array $roles, $kategori, $judul, $pesan, $pengirim = 'Sistem') {
+    foreach (array_unique($roles) as $r) {
+        $r = trim((string)$r);
+        if ($r !== '') {
+            createNotification($pdo, 'role', $r, $kategori, $judul, $pesan, $pengirim);
+        }
+    }
+}
+
+function syncDueSppNotifications($pdo, $nisn) {
+    $nisn = trim((string)$nisn);
+    if ($nisn === '') return;
+    try {
+        ensureNotifikasiTable($pdo);
+        $sStmt = $pdo->prepare("SELECT id FROM siswa WHERE nisn = ? LIMIT 1");
+        $sStmt->execute([$nisn]);
+        $siswaId = $sStmt->fetchColumn();
+        if (!$siswaId) return;
+
+        $q = $pdo->prepare("SELECT id, jenis_tagihan, nominal, jatuh_tempo, DATEDIFF(jatuh_tempo, CURDATE()) AS sisa_hari
+            FROM tagihan
+            WHERE siswa_id = ? AND LOWER(TRIM(status)) = 'belum lunas'
+              AND jatuh_tempo IS NOT NULL
+              AND DATEDIFF(jatuh_tempo, CURDATE()) <= 10");
+        $q->execute([(string)$siswaId]);
+        foreach ($q->fetchAll(PDO::FETCH_ASSOC) as $b) {
+            $sisa = (int)$b['sisa_hari'];
+            $nom = number_format((float)$b['nominal'], 0, ',', '.');
+            $ketWaktu = $sisa < 0
+                ? ('telah melewati jatuh tempo ' . abs($sisa) . ' hari')
+                : ($sisa === 0 ? 'jatuh tempo hari ini' : ('akan jatuh tempo dalam ' . $sisa . ' hari'));
+            $judul = 'Pengingat Jatuh Tempo SPP: ' . $b['jenis_tagihan'];
+            $pesan = "Tagihan {$b['jenis_tagihan']} sebesar Rp {$nom} ({$b['jatuh_tempo']}) {$ketWaktu}. Segera lakukan pembayaran.";
+            $dedupe = 'spp_due_' . $b['id'] . '_' . $nisn . '_' . date('Y-m-d');
+            createNotification($pdo, 'user', $nisn, 'spp', $judul, $pesan, 'Sistem Keuangan', $dedupe);
+        }
+    } catch (Throwable $e) {}
 }
 

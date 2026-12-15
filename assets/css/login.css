@@ -28,7 +28,7 @@
     .login-stagger:nth-child(5) { animation-delay: 0.75s; }
     .login-stagger:nth-child(6) { animation-delay: 0.85s; }
 
-    /* Animasi elemen di panel biru */
+    /* Animasi elemen di panel hijau */
     @keyframes blobFloat {
       0%, 100% { transform: translate(0, 0) scale(1); }
       50%      { transform: translate(36px, 28px) scale(1.15); }
@@ -55,7 +55,7 @@
 
     @keyframes mottoGlow {
       0%, 100% { text-shadow: 0 0 12px rgba(255,255,255,0.10); }
-      50%      { text-shadow: 0 0 22px rgba(169,190,222,0.45); }
+      50%      { text-shadow: 0 0 22px rgba(179,212,190,0.45); }
     }
 
     @keyframes gradientX {
@@ -68,7 +68,7 @@
     /* Varian lambat untuk latar halaman login */
     .login-bg-slow { animation-duration: 16s; animation-timing-function: ease-in-out; }
 
-    /* Animasi latar panel biru */
+    /* Animasi latar panel hijau */
     @keyframes panelGradient {
       0%, 100% { background-position:   0% 30%; }
       33%      { background-position: 100% 70%; }

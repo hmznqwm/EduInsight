@@ -13,7 +13,7 @@ function sikasInitKasir() {
   document.getElementById('sikas-kasir-search').value = '';
   document.getElementById('sikas-kasir-dropdown').classList.add('hidden');
   document.getElementById('sikas-kasir-profile').classList.add('hidden');
-  document.getElementById('sikas-kasir-bills').innerHTML = '<div class="px-8 py-12 text-center text-[#8fa3c0] text-sm">Silakan pilih siswa terlebih dahulu.</div>';
+  document.getElementById('sikas-kasir-bills').innerHTML = '<div class="px-8 py-12 text-center text-[#aeaeae] text-sm">Silakan pilih siswa terlebih dahulu.</div>';
   document.getElementById('sikas-kasir-total').textContent = sikasRupiah(0);
   sikasLoadData();
 }
@@ -27,9 +27,9 @@ function sikasFilterKasirDropdown() {
   if (list.length === 0) { dd.classList.add('hidden'); return; }
   let html = '';
   list.forEach(function (s) {
-    html += '<div class="px-4 py-2.5 hover:bg-[#e8ecf4] cursor-pointer flex items-center gap-3 border-b border-gray-50" onclick="sikasSelectKasirStudent(\'' + s.id + '\')">' +
-      '<div class="w-8 h-8 rounded-full bg-[#d0d8e8] flex items-center justify-center text-[#152238] font-bold text-xs shrink-0">' + s.initial + '</div>' +
-      '<div class="min-w-0"><p class="text-xs font-bold text-[#1b2a4a] truncate">' + s.nama + '</p><p class="text-[10px] text-[#8fa3c0] truncate">' + s.nisn + ' • ' + s.kelas + '</p></div></div>';
+    html += '<div class="px-4 py-2.5 hover:bg-[#e8f1e9] cursor-pointer flex items-center gap-3 border-b border-gray-50" onclick="sikasSelectKasirStudent(\'' + s.id + '\')">' +
+      '<div class="w-8 h-8 rounded-full bg-[#d4e4d7] flex items-center justify-center text-[#313131] font-bold text-xs shrink-0">' + s.initial + '</div>' +
+      '<div class="min-w-0"><p class="text-xs font-bold text-[#434343] truncate">' + s.nama + '</p><p class="text-[10px] text-[#aeaeae] truncate">' + s.nisn + ' • ' + s.kelas + '</p></div></div>';
   });
   dd.innerHTML = html;
   dd.classList.remove('hidden');
@@ -55,7 +55,7 @@ function sikasRenderKasirBills() {
   if (!sikasKasirStudent) return;
   const bills = sikasBills.filter(function (b) { return b.siswaId === sikasKasirStudent.id && b.status === 'Belum Lunas'; });
   if (bills.length === 0) {
-    container.innerHTML = '<div class="px-8 py-12 text-center text-[#8fa3c0] text-sm">Tidak ada tagihan belum lunas untuk siswa ini.</div>';
+    container.innerHTML = '<div class="px-8 py-12 text-center text-[#aeaeae] text-sm">Tidak ada tagihan belum lunas untuk siswa ini.</div>';
   } else {
     let html = '';
     bills.forEach(function (b) {
@@ -63,13 +63,13 @@ function sikasRenderKasirBills() {
       const overdue = sikasDaysOverdue(b.jatuhTempo);
       const badge = overdue > 0
         ? '<span class="text-[10px] px-2 py-0.5 bg-red-50 text-red-600 rounded-full font-bold">Terlambat ' + overdue + ' hari</span>'
-        : '<span class="text-[10px] px-2 py-0.5 bg-[#e8ecf4] text-[#152238] rounded-full font-bold">Segera</span>';
-      const borderClass = sel ? 'border-[#1b2a4a]' : 'border-[#1b2a4a]/30';
-      const checkInner = sel ? '<div class="w-3 h-3 bg-[#1b2a4a] rounded-sm"></div>' : '';
-      html += '<div class="flex items-center gap-3 p-2.5 rounded-lg hover:bg-[#f4f6fb] transition-colors cursor-pointer group border border-gray-100 mb-1" onclick="sikasToggleKasirBill(\'' + b.id + '\')">' +
-        '<div class="w-5 h-5 rounded-md border-2 ' + borderClass + ' flex items-center justify-center group-hover:border-[#1b2a4a] transition-colors shrink-0">' + checkInner + '</div>' +
-        '<div class="flex-1 min-w-0"><p class="text-xs font-bold text-[#1b2a4a] truncate">' + b.jenis + '</p><p class="text-[10px] text-[#8fa3c0] font-medium">Jatuh Tempo: ' + sikasDate(b.jatuhTempo) + ' • ' + (b.bulan || '') + '</p></div>' +
-        '<div class="text-right shrink-0"><p class="font-bold text-xs text-[#1b2a4a]">' + sikasRupiah(b.nominal) + '</p>' + badge + '</div></div>';
+        : '<span class="text-[10px] px-2 py-0.5 bg-[#e8f1e9] text-[#313131] rounded-full font-bold">Segera</span>';
+      const borderClass = sel ? 'border-[#14532d]' : 'border-[#14532d]/30';
+      const checkInner = sel ? '<div class="w-3 h-3 bg-[#14532d] rounded-sm"></div>' : '';
+      html += '<div class="flex items-center gap-3 p-2.5 rounded-lg hover:bg-[#f5faf7] transition-colors cursor-pointer group border border-gray-100 mb-1" onclick="sikasToggleKasirBill(\'' + b.id + '\')">' +
+        '<div class="w-5 h-5 rounded-md border-2 ' + borderClass + ' flex items-center justify-center group-hover:border-[#14532d] transition-colors shrink-0">' + checkInner + '</div>' +
+        '<div class="flex-1 min-w-0"><p class="text-xs font-bold text-[#434343] truncate">' + b.jenis + '</p><p class="text-[10px] text-[#aeaeae] font-medium">Jatuh Tempo: ' + sikasDate(b.jatuhTempo) + ' • ' + (b.bulan || '') + '</p></div>' +
+        '<div class="text-right shrink-0"><p class="font-bold text-xs text-[#434343]">' + sikasRupiah(b.nominal) + '</p>' + badge + '</div></div>';
     });
     container.innerHTML = html;
   }

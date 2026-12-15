@@ -1,7 +1,7 @@
 <?php
 switch ($action) {
         case 'getStudents':
-            requireAuth($pdo, $input, ['admin', 'bendahara']);
+            requireAuth($pdo, $input, ['admin', 'kepsek', 'bendahara']);
             $rows = $pdo->query("SELECT * FROM siswa WHERE status_siswa = 'aktif' ORDER BY nama ASC")->fetchAll();
             $mapped = array_map(function ($r) {
                 return [
@@ -30,12 +30,12 @@ switch ($action) {
                 $stmt->execute([$filterNisn]);
                 $sRow = $stmt->fetch();
                 $siswaId = $sRow ? (string)$sRow['id'] : '__none__';
-                $stmt = $pdo->prepare('SELECT t.* FROM tagihan t INNER JOIN siswa s ON CAST(t.siswa_id AS CHAR) = CAST(s.id AS CHAR) WHERE t.siswa_id = ? AND s.status_siswa IN (\'aktif\', \'alumni\') ORDER BY t.jatuh_tempo ASC');
+                $stmt = $pdo->prepare('SELECT t.* FROM tagihan t INNER JOIN siswa s ON CAST(t.siswa_id AS CHAR) = CAST(s.id AS CHAR) WHERE t.siswa_id = ? AND s.status_siswa IN (\'aktif\', \'alumni\') ORDER BY t.dibuat_pada DESC, t.id DESC');
                 $stmt->execute([$siswaId]);
                 $rows = $stmt->fetchAll();
             } else {
                 // Hanya ambil tagihan milik siswa yang masih aktif (bukan yang sudah dihapus)
-                $rows = $pdo->query("SELECT t.* FROM tagihan t INNER JOIN siswa s ON CAST(t.siswa_id AS CHAR) = CAST(s.id AS CHAR) WHERE s.status_siswa IN ('aktif', 'alumni') ORDER BY t.jatuh_tempo ASC")->fetchAll();
+                $rows = $pdo->query("SELECT t.* FROM tagihan t INNER JOIN siswa s ON CAST(t.siswa_id AS CHAR) = CAST(s.id AS CHAR) WHERE s.status_siswa IN ('aktif', 'alumni') ORDER BY t.dibuat_pada DESC, t.id DESC")->fetchAll();
             }
             $mapped = array_map(function ($r) {
                 return [
@@ -46,13 +46,14 @@ switch ($action) {
                     'JatuhTempo' => $r['jatuh_tempo'],
                     'Status' => $r['status'],
                     'Bulan' => $r['bulan'],
+                    'DibuatPada' => $r['dibuat_pada'] ?? '',
                 ];
             }, $rows);
             sendJson($mapped);
             break;
 
         case 'getTransactions':
-            requireAuth($pdo, $input, ['admin', 'bendahara']);
+            requireAuth($pdo, $input, ['admin', 'kepsek', 'bendahara']);
             $rows = $pdo->query('SELECT * FROM transaksi ORDER BY tanggal DESC')->fetchAll();
             // Pre-load semua tagihan untuk lookup jenis_tagihan
             $allBills = $pdo->query('SELECT id, jenis_tagihan FROM tagihan')->fetchAll(PDO::FETCH_KEY_PAIR);
@@ -91,7 +92,7 @@ switch ($action) {
             break;
 
         case 'addStudent':
-            requireAuth($pdo, $input, ['admin', 'bendahara']);
+            requireAuth($pdo, $input, ['admin', 'kepsek', 'bendahara']);
             $studentData = $input['siswaData'] ?? $input['studentData'] ?? $input;
             $nisnVal = trim($studentData['nisn'] ?? $studentData['NISN'] ?? '');
             $check = $pdo->prepare("SELECT id FROM siswa WHERE nisn = ?");
@@ -116,7 +117,7 @@ switch ($action) {
             break;
 
         case 'updateStudent':
-            requireAuth($pdo, $input, ['admin', 'bendahara']);
+            requireAuth($pdo, $input, ['admin', 'kepsek', 'bendahara']);
             $studentId = $input['id'] ?? $input['ID'] ?? $input['siswaId'] ?? '';
             $studentData = $input['siswaData'] ?? $input['studentData'] ?? $input;
             $stmt = $pdo->prepare("UPDATE siswa SET nama = ?, nisn = ?, kelas = ?, email = ?, no_hp = ? WHERE id = ?");
@@ -132,7 +133,7 @@ switch ($action) {
             break;
 
         case 'deleteStudent':
-            requireAuth($pdo, $input, ['admin', 'bendahara']);
+            requireAuth($pdo, $input, ['admin', 'kepsek', 'bendahara']);
             $studentId = (string)($input['id'] ?? $input['ID'] ?? $input['siswaId'] ?? '');
             $stmt = $pdo->prepare('DELETE FROM siswa WHERE id = ?');
             $stmt->execute([$studentId]);
@@ -141,7 +142,7 @@ switch ($action) {
             break;
 
         case 'deleteStudentsBulk':
-            requireAuth($pdo, $input, ['admin', 'bendahara']);
+            requireAuth($pdo, $input, ['admin', 'kepsek', 'bendahara']);
             $ids = $input['ids'] ?? $input['nisnArray'] ?? $input['idArray'] ?? [];
             if (is_array($ids) && count($ids) > 0) {
                 $ids = array_map('strval', $ids);
@@ -154,7 +155,7 @@ switch ($action) {
             break;
 
         case 'addBill':
-            requireAuth($pdo, $input, ['admin', 'bendahara']);
+            requireAuth($pdo, $input, ['admin', 'kepsek', 'bendahara']);
             $billData = $input['billData'] ?? $input;
             // ANTI TAGIHAN GANDA: tolak jika entri identik sudah ada hari ini
             // (nama sama + nominal sama + jatuh tempo sama + dibuat tgl sama).
@@ -167,31 +168,75 @@ switch ($action) {
             )) {
                 sendJson(['success' => false, 'error' => 'Tagihan ganda: entri dengan nama, nominal, dan jatuh tempo yang sama sudah dibuat hari ini.']);
             }
+            $billSiswaId = $billData['SiswaID'] ?? $billData['siswaId'] ?? '';
+            $billJenis = $billData['JenisTagihan'] ?? $billData['jenisTagihan'] ?? '';
+            $billNominal = $billData['Nominal'] ?? $billData['nominal'] ?? 0;
+            $billJatuhTempo = $billData['JatuhTempo'] ?? $billData['jatuhTempo'] ?? date('Y-m-d');
+            $billStatus = $billData['Status'] ?? $billData['status'] ?? 'Belum Lunas';
+            $billBulan = $billData['Bulan'] ?? $billData['bulan'] ?? '';
             $billId = 'B' . date('YmdHis') . bin2hex(random_bytes(4));
             $stmt = $pdo->prepare('INSERT INTO tagihan (id, siswa_id, jenis_tagihan, nominal, jatuh_tempo, status, bulan) VALUES (?, ?, ?, ?, ?, ?, ?)');
             $stmt->execute([
                 $billId,
-                $billData['SiswaID'] ?? $billData['siswaId'] ?? '',
-                $billData['JenisTagihan'] ?? $billData['jenisTagihan'] ?? '',
-                $billData['Nominal'] ?? $billData['nominal'] ?? 0,
-                $billData['JatuhTempo'] ?? $billData['jatuhTempo'] ?? date('Y-m-d'),
-                $billData['Status'] ?? $billData['status'] ?? 'Belum Lunas',
-                $billData['Bulan'] ?? $billData['bulan'] ?? '',
+                $billSiswaId,
+                $billJenis,
+                $billNominal,
+                $billJatuhTempo,
+                $billStatus,
+                $billBulan,
             ]);
+            try {
+                if ($billSiswaId !== '') {
+                    $stNisn = $pdo->prepare("SELECT nisn FROM siswa WHERE id = ? LIMIT 1");
+                    $stNisn->execute([$billSiswaId]);
+                    $nisnTarget = trim((string)($stNisn->fetchColumn() ?: ''));
+                    if ($nisnTarget !== '') {
+                        $nomFmt = number_format((float)$billNominal, 0, ',', '.');
+                        createNotification(
+                            $pdo,
+                            'user',
+                            $nisnTarget,
+                            'spp',
+                            'Tagihan Baru: ' . $billJenis,
+                            "Tagihan {$billJenis}" . ($billBulan !== '' ? " ({$billBulan})" : '') . " sebesar Rp {$nomFmt} telah diterbitkan. Jatuh tempo: {$billJatuhTempo}.",
+                            'Bendahara'
+                        );
+                    }
+                }
+            } catch (Exception $e) {}
             sendJson(['success' => true, 'id' => $billId]);
             break;
 
         case 'updateBillStatus':
-            requireAuth($pdo, $input, ['admin', 'bendahara']);
+            requireAuth($pdo, $input, ['admin', 'kepsek', 'bendahara']);
             $billId = $input['id'] ?? $input['billId'] ?? $input['ID'] ?? '';
             $newStatus = $input['status'] ?? $input['newStatus'] ?? '';
             $stmt = $pdo->prepare('UPDATE tagihan SET status = ? WHERE id = ?');
             $stmt->execute([$newStatus, $billId]);
+            try {
+                if (mb_strtolower(trim($newStatus)) === 'lunas' && $billId !== '') {
+                    $stBill = $pdo->prepare("SELECT t.jenis_tagihan, t.nominal, t.bulan, s.nisn FROM tagihan t JOIN siswa s ON t.siswa_id = s.id WHERE t.id = ? LIMIT 1");
+                    $stBill->execute([$billId]);
+                    $bRow = $stBill->fetch();
+                    if ($bRow && !empty($bRow['nisn'])) {
+                        $nomFmt = number_format((float)$bRow['nominal'], 0, ',', '.');
+                        createNotification(
+                            $pdo,
+                            'user',
+                            trim($bRow['nisn']),
+                            'spp',
+                            'Pembayaran SPP Lunas',
+                            "Pembayaran {$bRow['jenis_tagihan']}" . (!empty($bRow['bulan']) ? " ({$bRow['bulan']})" : '') . " sebesar Rp {$nomFmt} telah dikonfirmasi Lunas.",
+                            'Bendahara'
+                        );
+                    }
+                }
+            } catch (Exception $e) {}
             sendJson(['success' => true]);
             break;
 
         case 'deleteBill':
-            requireAuth($pdo, $input, ['admin', 'bendahara']);
+            requireAuth($pdo, $input, ['admin', 'kepsek', 'bendahara']);
             $billId = $input['id'] ?? $input['billId'] ?? $input['ID'] ?? '';
             $stmt = $pdo->prepare('DELETE FROM tagihan WHERE id = ?');
             $stmt->execute([$billId]);
@@ -199,7 +244,7 @@ switch ($action) {
             break;
 
         case 'deleteTransaction':
-            requireAuth($pdo, $input, ['admin', 'bendahara']);
+            requireAuth($pdo, $input, ['admin', 'kepsek', 'bendahara']);
             $trxId = $input['id'] ?? $input['trxId'] ?? $input['ID'] ?? '';
             // Ambil daftar tagihan terkait lalu kembalikan statusnya ke Belum Lunas
             $stmt = $pdo->prepare('SELECT tagihan_id FROM transaksi WHERE id = ?');
@@ -219,7 +264,7 @@ switch ($action) {
             break;
 
         case 'getMasterTagihan':
-            requireAuth($pdo, $input, ['admin', 'bendahara']);
+            requireAuth($pdo, $input, ['admin', 'kepsek', 'bendahara']);
             $rows = $pdo->query('SELECT * FROM master_tagihan ORDER BY nama_tagihan ASC')->fetchAll();
             $mapped = array_map(function ($r) {
                 return [
@@ -233,7 +278,7 @@ switch ($action) {
             break;
 
         case 'addMasterTagihan':
-            requireAuth($pdo, $input, ['admin', 'bendahara']);
+            requireAuth($pdo, $input, ['admin', 'kepsek', 'bendahara']);
             $data = $input['data'] ?? $input['masterData'] ?? $input;
             $mNama = $data['NamaTagihan'] ?? $data['nama'] ?? '';
             $mNominal = $data['NominalDefault'] ?? $data['nominal'] ?? 0;
@@ -248,7 +293,7 @@ switch ($action) {
             break;
 
         case 'updateMasterTagihan':
-            requireAuth($pdo, $input, ['admin', 'bendahara']);
+            requireAuth($pdo, $input, ['admin', 'kepsek', 'bendahara']);
             $mid = $input['id'] ?? $input['ID'] ?? '';
             $data = $input['data'] ?? $input['masterData'] ?? $input;
             // Ambil nama lama untuk sinkronisasi tagihan siswa yang sudah ter-generate
@@ -274,7 +319,7 @@ switch ($action) {
             break;
 
         case 'deleteMasterTagihan':
-            requireAuth($pdo, $input, ['admin', 'bendahara']);
+            requireAuth($pdo, $input, ['admin', 'kepsek', 'bendahara']);
             $mid = $input['id'] ?? $input['ID'] ?? '';
             // Ambil nama master dulu agar bisa cari tagihan terkait
             $stmt = $pdo->prepare('SELECT nama_tagihan FROM master_tagihan WHERE id = ?');
@@ -304,7 +349,7 @@ switch ($action) {
             break;
 
         case 'generateBulkBills':
-            requireAuth($pdo, $input, ['admin', 'bendahara']);
+            requireAuth($pdo, $input, ['admin', 'kepsek', 'bendahara']);
             $payload = $input['payload'] ?? $input;
             if (($payload['targetSiswa'] ?? '') === 'Semua Siswa') {
                 $targetList = $pdo->query("SELECT * FROM siswa WHERE status_siswa = 'aktif'")->fetchAll();
@@ -320,6 +365,7 @@ switch ($action) {
             $baseDate = new DateTime($payload['jatuhTempoAwal'] ?? 'now');
             $addedRows = 0;
             $skippedRows = 0;
+            $notifiedSiswa = [];
             $monthsStr = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
             $insertStmt = $pdo->prepare('INSERT INTO tagihan (id, siswa_id, jenis_tagihan, nominal, jatuh_tempo, status, bulan) VALUES (?, ?, ?, ?, ?, ?, ?)');
             foreach ($targetList as $s) {
@@ -344,13 +390,46 @@ switch ($action) {
                         $blnLabel,
                     ]);
                     $addedRows++;
+                    $sNisn = trim((string)($s['nisn'] ?? ''));
+                    if ($sNisn !== '') {
+                        if (!isset($notifiedSiswa[$sNisn])) {
+                            $notifiedSiswa[$sNisn] = 0;
+                        }
+                        $notifiedSiswa[$sNisn]++;
+                    }
                 }
+            }
+            if ($addedRows > 0) {
+                try {
+                    $jnsTagihan = trim((string)($payload['jenisTagihan'] ?? 'Tagihan SPP'));
+                    $nomFmt = number_format((float)($payload['nominal'] ?? 0), 0, ',', '.');
+                    foreach ($notifiedSiswa as $sNisn => $jmlBln) {
+                        createNotification(
+                            $pdo,
+                            'user',
+                            $sNisn,
+                            'spp',
+                            'Tagihan Baru: ' . $jnsTagihan,
+                            "{$jmlBln} tagihan {$jnsTagihan} sebesar Rp {$nomFmt}/bulan telah diterbitkan untuk akun Anda.",
+                            'Bendahara'
+                        );
+                    }
+                    // Sesuai kebijakan: guru & walikelas tidak menerima notifikasi tagihan massal SPP
+                    createNotificationForRoles(
+                        $pdo,
+                        ['admin', 'bendahara', 'kepsek', 'wakel'],
+                        'spp',
+                        'Tagihan Massal Diterbitkan',
+                        "{$addedRows} tagihan {$jnsTagihan} (Rp {$nomFmt}) telah diterbitkan untuk " . count($notifiedSiswa) . " siswa.",
+                        'Sistem Keuangan'
+                    );
+                } catch (Exception $e) {}
             }
             sendJson(['success' => true, 'count' => $addedRows, 'skipped' => $skippedRows]);
             break;
 
         case 'processPayment':
-            // PERBAIKAN KEAMANAN: hanya bendahara/admin yang bisa proses pembayaran
+            // PERBAIKAN KEAMANAN: hanya bendahara/admin yang bisa proses pembayaran (kepsek tidak bisa akses kasir)
             requireAuth($pdo, $input, ['admin', 'bendahara']);
             $studentData = $input['studentData'] ?? $input['siswa'] ?? [];
             $billIds = $input['billIds'] ?? $input['tagihanIds'] ?? [];
@@ -383,6 +462,29 @@ switch ($action) {
                 $resiNum,
             ]);
 
+            try {
+                $targetSiswaId = trim((string)($studentData['id'] ?? ''));
+                $nisnPay = trim((string)($studentData['nisn'] ?? ''));
+                if ($nisnPay === '' && $targetSiswaId !== '') {
+                    $stNisnPay = $pdo->prepare("SELECT nisn FROM siswa WHERE id = ? LIMIT 1");
+                    $stNisnPay->execute([$targetSiswaId]);
+                    $nisnPay = trim((string)($stNisnPay->fetchColumn() ?: ''));
+                }
+                if ($nisnPay !== '') {
+                    $nomPayFmt = number_format((float)$totalAmount, 0, ',', '.');
+                    $katStr = !empty($categories) ? implode(', ', $categories) : 'Pembayaran SPP';
+                    createNotification(
+                        $pdo,
+                        'user',
+                        $nisnPay,
+                        'spp',
+                        'Pembayaran Berhasil',
+                        "Pembayaran {$katStr} sebesar Rp {$nomPayFmt} via {$paymentMethod} telah berhasil (Resi: {$resiNum}).",
+                        'Bendahara'
+                    );
+                }
+            } catch (Exception $e) {}
+
             sendJson([
                 'success' => true,
                 'resi' => $resiNum,
@@ -393,109 +495,76 @@ switch ($action) {
             break;
 
         case 'getDashboardStats':
-            // PERBAIKAN KEAMANAN: hanya user terautentikasi
-            requireAuth($pdo, $input, ['admin', 'bendahara']);
+            // PERBAIKAN KEAMANAN & PERFORMA: agregasi langsung di SQL (tanpa memuat seluruh tabel ke PHP)
+            requireAuth($pdo, $input, ['admin', 'kepsek', 'bendahara']);
             $filterJenis = trim($input['jenis'] ?? '');
-            $students = $pdo->query('SELECT * FROM siswa')->fetchAll();
-            if ($filterJenis !== '') {
-                $stmt = $pdo->prepare('SELECT * FROM tagihan WHERE jenis_tagihan = ?');
-                $stmt->execute([$filterJenis]);
-                $bills = $stmt->fetchAll();
-            } else {
-                $bills = $pdo->query('SELECT * FROM tagihan')->fetchAll();
-            }
-            $transactions = $pdo->query('SELECT * FROM transaksi')->fetchAll();
 
-            $totalSiswa = count($students);
-            $siswaAktif = 0;
-            foreach ($students as $s) {
-                if (($s['status_siswa'] ?? 'aktif') === 'aktif') $siswaAktif++;
-            }
+            $sAgg = $pdo->query("SELECT COUNT(*) AS total, COALESCE(SUM(CASE WHEN COALESCE(status_siswa, 'aktif') = 'aktif' THEN 1 ELSE 0 END), 0) AS aktif FROM siswa")->fetch();
+            $totalSiswa = (int)($sAgg['total'] ?? 0);
+            $siswaAktif = (int)($sAgg['aktif'] ?? 0);
 
-            $totalTagihan = 0;
-            $belumLunasCount = 0;
-            $totalBelumLunas = 0;
-            $totalTerbayar = 0;
-            foreach ($bills as $b) {
-                $totalTagihan += (float)($b['nominal'] ?? 0);
-                $st = strtolower(trim((string)($b['status'] ?? '')));
-                if ($st === 'belum lunas') {
-                    $belumLunasCount++;
-                    $totalBelumLunas += (float)($b['nominal'] ?? 0);
-                } elseif ($st === 'lunas') {
-                    $totalTerbayar += (float)($b['nominal'] ?? 0);
-                }
-            }
+            $billWhere = $filterJenis !== '' ? ' WHERE jenis_tagihan = ?' : '';
+            $billParams = $filterJenis !== '' ? [$filterJenis] : [];
+            $bStmt = $pdo->prepare("SELECT
+                COALESCE(SUM(nominal), 0) AS total_tagihan,
+                COALESCE(SUM(CASE WHEN LOWER(TRIM(status)) = 'belum lunas' THEN 1 ELSE 0 END), 0) AS belum_count,
+                COALESCE(SUM(CASE WHEN LOWER(TRIM(status)) = 'belum lunas' THEN nominal ELSE 0 END), 0) AS total_belum,
+                COALESCE(SUM(CASE WHEN LOWER(TRIM(status)) = 'lunas' THEN nominal ELSE 0 END), 0) AS total_terbayar,
+                COUNT(DISTINCT siswa_id) AS siswa_total,
+                COUNT(DISTINCT CASE WHEN LOWER(TRIM(status)) = 'belum lunas' THEN siswa_id END) AS siswa_belum
+                FROM tagihan" . $billWhere);
+            $bStmt->execute($billParams);
+            $bAgg = $bStmt->fetch();
 
-            $now = new DateTime();
-            $studentMap = [];
-            foreach ($students as $s) {
-                $studentMap[(string)$s['id']] = $s;
-            }
-            $overdueList = [];
-            foreach ($bills as $b) {
-                if (strtolower(trim((string)($b['status'] ?? ''))) !== 'belum lunas') continue;
-                $dueDate = new DateTime($b['jatuh_tempo']);
-                $diffDays = (int)floor(($now->getTimestamp() - $dueDate->getTimestamp()) / 86400);
-                if ($diffDays > 7) {
-                    $st = $studentMap[(string)$b['siswa_id']] ?? null;
-                    if ($st) {
-                        $overdueList[] = [
-                            'siswaId' => (string)$st['id'],
-                            'billId' => (string)$b['id'],
-                            'nama' => $st['nama'] ?? '',
-                            'nisn' => $st['nisn'] ?? '',
-                            'kelas' => $st['kelas'] ?? '',
-                            'telp' => $st['no_hp'] ?? $st['nohp_ortu'] ?? '',
-                            'jenis' => $b['jenis_tagihan'],
-                            'nominal' => (float)$b['nominal'],
-                            'terlambat' => $diffDays,
-                        ];
-                    }
-                }
-            }
-            usort($overdueList, function ($a, $b) {
-                return $b['terlambat'] <=> $a['terlambat'];
-            });
-            $limitedOverdue = array_slice($overdueList, 0, 10);
+            $totalTagihan = (float)($bAgg['total_tagihan'] ?? 0);
+            $belumLunasCount = (int)($bAgg['belum_count'] ?? 0);
+            $totalBelumLunas = (float)($bAgg['total_belum'] ?? 0);
+            $totalTerbayar = (float)($bAgg['total_terbayar'] ?? 0);
+            $siswaTotalTagihan = (int)($bAgg['siswa_total'] ?? 0);
+            $siswaBelumBayarCount = (int)($bAgg['siswa_belum'] ?? 0);
+            $siswaSudahBayarCount = max(0, $siswaTotalTagihan - $siswaBelumBayarCount);
 
-            $trxBulanIni = 0;
-            $trxCountBulanIni = 0;
-            $thisMonth = (int)$now->format('n');
-            $thisYear = (int)$now->format('Y');
-            foreach ($transactions as $t) {
-                $tDate = new DateTime($t['tanggal']);
-                if ((int)$tDate->format('n') === $thisMonth && (int)$tDate->format('Y') === $thisYear) {
-                    $trxBulanIni += (float)$t['nominal'];
-                    $trxCountBulanIni++;
-                }
-            }
+            $ovSql = "SELECT s.id AS siswaId, t.id AS billId, COALESCE(s.nama, '') AS nama, COALESCE(s.nisn, '') AS nisn,
+                COALESCE(s.kelas, '') AS kelas, COALESCE(NULLIF(s.no_hp, ''), '') AS telp,
+                t.jenis_tagihan AS jenis, t.nominal, DATEDIFF(CURDATE(), t.jatuh_tempo) AS terlambat
+                FROM tagihan t
+                INNER JOIN siswa s ON s.id = t.siswa_id
+                WHERE LOWER(TRIM(t.status)) = 'belum lunas' AND DATEDIFF(CURDATE(), t.jatuh_tempo) > 7"
+                . ($filterJenis !== '' ? ' AND t.jenis_tagihan = ?' : '')
+                . " ORDER BY terlambat DESC LIMIT 10";
+            $ovStmt = $pdo->prepare($ovSql);
+            $ovStmt->execute($billParams);
+            $limitedOverdue = array_map(function($r) {
+                return [
+                    'siswaId' => (string)$r['siswaId'],
+                    'billId' => (string)$r['billId'],
+                    'nama' => $r['nama'],
+                    'nisn' => $r['nisn'],
+                    'kelas' => $r['kelas'],
+                    'telp' => $r['telp'],
+                    'jenis' => $r['jenis'],
+                    'nominal' => (float)$r['nominal'],
+                    'terlambat' => (int)$r['terlambat'],
+                ];
+            }, $ovStmt->fetchAll());
 
-            $siswaBelumBayar = [];
-            $siswaPunyaTagihan = [];
-            foreach ($bills as $b) {
-                $siswaPunyaTagihan[(string)$b['siswa_id']] = true;
-                if (strtolower(trim((string)($b['status'] ?? ''))) === 'belum lunas') {
-                    $siswaBelumBayar[(string)$b['siswa_id']] = true;
-                }
-            }
-            $siswaTotalTagihan = count($siswaPunyaTagihan);
-            $siswaSudahBayarCount = max(0, $siswaTotalTagihan - count($siswaBelumBayar));
+            $tAgg = $pdo->query("SELECT
+                COUNT(*) AS total_trx,
+                COALESCE(SUM(CASE WHEN YEAR(tanggal) = YEAR(CURDATE()) AND MONTH(tanggal) = MONTH(CURDATE()) THEN nominal ELSE 0 END), 0) AS trx_bulan_ini,
+                COALESCE(SUM(CASE WHEN YEAR(tanggal) = YEAR(CURDATE()) AND MONTH(tanggal) = MONTH(CURDATE()) THEN 1 ELSE 0 END), 0) AS trx_count_bulan_ini
+                FROM transaksi")->fetch();
+            $jumlahTransaksi = (int)($tAgg['total_trx'] ?? 0);
+            $trxBulanIni = (float)($tAgg['trx_bulan_ini'] ?? 0);
+            $trxCountBulanIni = (int)($tAgg['trx_count_bulan_ini'] ?? 0);
 
-            // SINKRONISASI: sumber utama opsi filter Jenis Tagihan adalah tabel
-            // master_tagihan (dikelola di menu "Tagihan"), bukan hanya jenis yang
-            // kebetulan sudah pernah dipakai di tagihan. Dengan begitu jenis baru
-            // langsung muncul sebagai filter walau belum ada tagihan/transaksi.
             $jenisTagihanSet = [];
             $masterJenisRows = $pdo->query('SELECT DISTINCT nama_tagihan FROM master_tagihan ORDER BY nama_tagihan ASC')->fetchAll(PDO::FETCH_COLUMN);
             foreach ($masterJenisRows as $mj) {
                 if ($mj !== null && trim((string)$mj) !== '') $jenisTagihanSet[trim($mj)] = true;
             }
-            // Tetap sertakan jenis dari tagihan lama yang mungkin sudah tidak ada
-            // lagi di master (misal master pernah diubah manual), agar data lama
-            // tidak "hilang" dari filter.
-            foreach ($bills as $b) {
-                if (!empty($b['jenis_tagihan'])) $jenisTagihanSet[trim($b['jenis_tagihan'])] = true;
+            $tagihanJenisRows = $pdo->query('SELECT DISTINCT jenis_tagihan FROM tagihan')->fetchAll(PDO::FETCH_COLUMN);
+            foreach ($tagihanJenisRows as $tj) {
+                if ($tj !== null && trim((string)$tj) !== '') $jenisTagihanSet[trim($tj)] = true;
             }
 
             sendJson([
@@ -506,11 +575,11 @@ switch ($action) {
                 'totalTagihan' => $totalTagihan,
                 'totalBelumLunas' => $totalBelumLunas,
                 'belumLunasCount' => $belumLunasCount,
-                'siswaBelumBayar' => count($siswaBelumBayar),
+                'siswaBelumBayar' => $siswaBelumBayarCount,
                 'siswaTotalTagihan' => $siswaTotalTagihan,
                 'siswaSudahBayarCount' => $siswaSudahBayarCount,
                 'totalTerbayar' => $totalTerbayar,
-                'jumlahTransaksi' => count($transactions),
+                'jumlahTransaksi' => $jumlahTransaksi,
                 'trxBulanIni' => $trxBulanIni,
                 'trxCountBulanIni' => $trxCountBulanIni,
                 'overdueStudents' => $limitedOverdue,
@@ -523,10 +592,7 @@ switch ($action) {
         // TABUNGAN SISWA (Bendahara, Admin, Siswa)
         // ==========================================
         case 'getTabunganList':
-            $token = $input['token'] ?? '';
-            $sess = verifyToken($pdo, $token);
-            if (!$sess) { sendUnauthorized('Sesi berakhir. Silakan login ulang.'); }
-            if (!in_array($sess['role'], ['admin', 'bendahara'], true)) { sendJson(['success' => false, 'message' => 'Akses ditolak']); }
+            $sess = $currentSession ?? requireAuth($pdo, $input, ['admin', 'kepsek', 'bendahara']);
             $rows = $pdo->query(
                 "SELECT t.id AS tab_id, t.saldo, t.created_at,
                         s.id AS siswa_id, s.nama AS nama_siswa, s.nisn, s.kelas, s.status_siswa
@@ -553,10 +619,7 @@ switch ($action) {
             break;
 
         case 'getTabunganSaya':
-            $token = $input['token'] ?? '';  // KEAMANAN: tidak membaca dari GET
-            $sess = verifyToken($pdo, $token);
-            if (!$sess) { sendUnauthorized('Sesi berakhir. Silakan login ulang.'); }
-            if ($sess['role'] !== 'siswa') { sendJson(['success' => false, 'message' => 'Akses ditolak']); }
+            $sess = $currentSession ?? requireAuth($pdo, $input, ['siswa']);
             $stmt = $pdo->prepare("SELECT id FROM siswa WHERE nisn = ?");
             $stmt->execute([$sess['identifier']]);
             $sRow = $stmt->fetch();
@@ -587,12 +650,7 @@ switch ($action) {
             break;
 
         case 'tabunganTransaksi':
-            $token = $input['token'] ?? '';  // KEAMANAN: tidak membaca dari GET
-            $sess = verifyToken($pdo, $token);
-            if (!$sess) { sendUnauthorized('Sesi berakhir. Silakan login ulang.'); }
-            if (!in_array($sess['role'], ['admin', 'bendahara'], true)) {
-                sendJson(['success' => false, 'message' => 'Akses ditolak']);
-            }
+            $sess = $currentSession ?? requireAuth($pdo, $input, ['admin', 'kepsek', 'bendahara']);
             $siswaId = trim($input['siswaId'] ?? '');
             $tipe = ($input['tipe'] ?? 'setor') === 'tarik' ? 'tarik' : 'setor';
             $nominal = (float)($input['nominal'] ?? 0);
@@ -602,42 +660,73 @@ switch ($action) {
             }
             // Ambil nama petugas (username role aktif)
             $petugas = $sess['identifier'] ?? '';
-            // Cari/insert akun tabungan siswa
-            $stmt = $pdo->prepare("SELECT * FROM tabungan WHERE siswa_id = ?");
-            $stmt->execute([$siswaId]);
-            $tRow = $stmt->fetch();
-            if (!$tRow) {
-                $tid = 'TBN' . date('YmdHis') . bin2hex(random_bytes(4));
-                $pdo->prepare("INSERT INTO tabungan (id, siswa_id, saldo) VALUES (?, ?, 0)")
-                    ->execute([$tid, $siswaId]);
-                $tRow = ['id' => $tid, 'saldo' => 0];
-            }
-            $tid = $tRow['id'];
-            $saldoLama = (float)$tRow['saldo'];
-            if ($tipe === 'tarik' && $nominal > $saldoLama) {
-                sendJson(['success' => false, 'message' => 'Saldo tidak mencukupi']);
-            }
-            $saldoBaru = $tipe === 'setor' ? $saldoLama + $nominal : $saldoLama - $nominal;
             $trxId = 'TBT' . date('YmdHis') . bin2hex(random_bytes(4));
+            $saldoBaru = 0;
             $pdo->beginTransaction();
             try {
-                $pdo->prepare("UPDATE tabungan SET saldo = ? WHERE id = ?")
-                    ->execute([$saldoBaru, $tid]);
+                // Pastikan baris tabungan ada tanpa race condition, lalu kunci baris dengan FOR UPDATE
+                $initTid = 'TBN' . date('YmdHis') . bin2hex(random_bytes(4));
+                $pdo->prepare("INSERT IGNORE INTO tabungan (id, siswa_id, saldo) VALUES (?, ?, 0)")
+                    ->execute([$initTid, $siswaId]);
+
+                $stmt = $pdo->prepare("SELECT id, saldo FROM tabungan WHERE siswa_id = ? FOR UPDATE");
+                $stmt->execute([$siswaId]);
+                $tRow = $stmt->fetch();
+                if (!$tRow) {
+                    $pdo->rollBack();
+                    sendJson(['success' => false, 'message' => 'Akun tabungan tidak ditemukan']);
+                }
+                $tid = $tRow['id'];
+                $saldoLama = (float)$tRow['saldo'];
+                if ($tipe === 'tarik' && $nominal > $saldoLama) {
+                    $pdo->rollBack();
+                    sendJson(['success' => false, 'message' => 'Saldo tidak mencukupi']);
+                }
+                if ($tipe === 'tarik') {
+                    $upd = $pdo->prepare("UPDATE tabungan SET saldo = saldo - ? WHERE id = ? AND saldo >= ?");
+                    $upd->execute([$nominal, $tid, $nominal]);
+                    if ($upd->rowCount() === 0) {
+                        $pdo->rollBack();
+                        sendJson(['success' => false, 'message' => 'Saldo tidak mencukupi']);
+                    }
+                    $saldoBaru = $saldoLama - $nominal;
+                } else {
+                    $pdo->prepare("UPDATE tabungan SET saldo = saldo + ? WHERE id = ?")
+                        ->execute([$nominal, $tid]);
+                    $saldoBaru = $saldoLama + $nominal;
+                }
                 $pdo->prepare("INSERT INTO tabungan_transaksi (id, tabungan_id, tipe, nominal, keterangan, petugas) VALUES (?, ?, ?, ?, ?, ?)")
                     ->execute([$trxId, $tid, $tipe, $nominal, $keterangan, $petugas]);
                 $pdo->commit();
             } catch (Exception $e) {
-                $pdo->rollBack();
+                if ($pdo->inTransaction()) $pdo->rollBack();
                 sendJson(['success' => false, 'message' => 'Gagal simpan transaksi']);
             }
+            try {
+                $stTabNisn = $pdo->prepare("SELECT nisn FROM siswa WHERE id = ? LIMIT 1");
+                $stTabNisn->execute([$siswaId]);
+                $tabNisn = trim((string)($stTabNisn->fetchColumn() ?: ''));
+                if ($tabNisn !== '') {
+                    $nomTabFmt = number_format((float)$nominal, 0, ',', '.');
+                    $saldoTabFmt = number_format((float)$saldoBaru, 0, ',', '.');
+                    $judulTab = ($tipe === 'tarik') ? 'Penarikan Tabungan Berhasil' : 'Setoran Tabungan Berhasil';
+                    $aksiTab = ($tipe === 'tarik') ? 'penarikan' : 'setoran';
+                    createNotification(
+                        $pdo,
+                        'user',
+                        $tabNisn,
+                        'tabungan',
+                        $judulTab,
+                        "Transaksi {$aksiTab} tabungan sebesar Rp {$nomTabFmt} telah berhasil. Saldo Anda saat ini: Rp {$saldoTabFmt}.",
+                        'Bendahara'
+                    );
+                }
+            } catch (Exception $e) {}
             sendJson(['success' => true, 'saldo' => $saldoBaru]);
             break;
 
         case 'getTabunganRiwayat':
-            $token = $input['token'] ?? '';  // KEAMANAN: tidak membaca dari GET
-            $sess = verifyToken($pdo, $token);
-            if (!$sess) { sendUnauthorized('Sesi berakhir. Silakan login ulang.'); }
-            if (!in_array($sess['role'], ['admin', 'bendahara'], true)) { sendJson(['success' => false, 'message' => 'Akses ditolak']); }
+            $sess = $currentSession ?? requireAuth($pdo, $input, ['admin', 'kepsek', 'bendahara']);
             $siswaId = trim($input['siswaId'] ?? '');
             if ($siswaId === '') sendJson(['success' => false, 'message' => 'Data tidak lengkap']);
             $stmt = $pdo->prepare(
@@ -669,10 +758,7 @@ switch ($action) {
             break;
 
         case 'hapusTabungan':
-            $token = $input['token'] ?? '';  // KEAMANAN: tidak membaca dari GET
-            $sess = verifyToken($pdo, $token);
-            if (!$sess) { sendUnauthorized('Sesi berakhir. Silakan login ulang.'); }
-            if (!in_array($sess['role'], ['admin', 'bendahara'], true)) { sendJson(['success' => false, 'message' => 'Akses ditolak']); }
+            $sess = $currentSession ?? requireAuth($pdo, $input, ['admin', 'kepsek', 'bendahara']);
             $siswaId = trim($input['siswaId'] ?? '');
             if ($siswaId === '') sendJson(['success' => false, 'message' => 'Data tidak lengkap']);
             $stmt = $pdo->prepare("SELECT id FROM tabungan WHERE siswa_id = ?");
@@ -692,10 +778,7 @@ switch ($action) {
             break;
 
         case 'hapusTabunganMasal':
-            $token = $input['token'] ?? '';  // KEAMANAN: tidak membaca dari GET
-            $sess = verifyToken($pdo, $token);
-            if (!$sess) { sendUnauthorized('Sesi berakhir. Silakan login ulang.'); }
-            if (!in_array($sess['role'], ['admin', 'bendahara'], true)) { sendJson(['success' => false, 'message' => 'Akses ditolak']); }
+            $sess = $currentSession ?? requireAuth($pdo, $input, ['admin', 'kepsek', 'bendahara']);
             $ids = $input['siswaIds'] ?? [];
             if (!is_array($ids) || !count($ids)) sendJson(['success' => false, 'message' => 'Tidak ada data dipilih']);
             $ids = array_values(array_unique(array_map('strval', $ids)));

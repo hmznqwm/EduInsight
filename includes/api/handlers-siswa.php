@@ -102,11 +102,10 @@ switch ($action) {
             break;
 
         case 'updateFotoSiswa':
-            // PERBAIKAN KEAMANAN: wajib sesi valid; siswa hanya bisa edit foto sendiri
-            $sessFoto = requireAuth($pdo, $input);
+            // PERBAIKAN KEAMANAN: wajib sesi valid; hanya admin/guru/walikelas (sesuai kelasnya) atau siswa pemilik NISN
+            $sessFoto = $currentSession ?? requireAuth($pdo, $input, ['admin', 'guru', 'walikelas', 'siswa']);
             $nisn = trim($input['nisn'] ?? '');
-            // Siswa hanya boleh update foto sendiri; admin/guru boleh update siapapun
-            if ($sessFoto['role'] === 'siswa' && $sessFoto['identifier'] !== $nisn) {
+            if (!in_array($sessFoto['role'], ['admin', 'guru', 'walikelas'], true) && $sessFoto['identifier'] !== $nisn) {
                 sendJson(['success' => false, 'message' => 'Akses ditolak']);
                 break;
             }
@@ -114,6 +113,20 @@ switch ($action) {
             if (!$nisn || !$foto) {
                 sendJson(['success' => false, 'message' => 'NISN dan foto wajib diisi']);
                 break;
+            }
+            $chkSiswaFoto = $pdo->prepare("SELECT kelas FROM siswa WHERE nisn = ? AND status_siswa = 'aktif' LIMIT 1");
+            $chkSiswaFoto->execute([$nisn]);
+            $siswaFotoRow = $chkSiswaFoto->fetch();
+            if (!$siswaFotoRow) {
+                sendJson(['success' => false, 'message' => 'Siswa tidak ditemukan']);
+                break;
+            }
+            if (in_array($sessFoto['role'], ['guru', 'walikelas'], true)) {
+                $aksesFoto = guruAksesKelasMapel($pdo, $sessFoto);
+                if (empty($aksesFoto) || !guruBolehAksesKelas($aksesFoto, $siswaFotoRow['kelas'])) {
+                    sendJson(['success' => false, 'message' => 'Akses ditolak: siswa bukan di kelas yang Anda ampu.']);
+                    break;
+                }
             }
             // Validasi base64 data URL foto (jpeg/png/webp)
             if (!preg_match('#^data:image/(jpeg|png|webp);base64,#i', $foto)) {
@@ -133,12 +146,13 @@ switch ($action) {
                 sendJson(['success' => false, 'message' => 'Format foto tidak valid. Hanya JPG/PNG/WebP.']);
                 break;
             }
-            // PERBAIKAN KEAMANAN: simpan foto ke disk (bukan base64 di DB) — lebih efisien & aman
-            $fotoDir = __DIR__ . '/uploads/foto';
+            // Simpan foto ke folder storage root/uploads/foto (bukan base64 di DB)
+            $rootDir = dirname(__DIR__, 2);
+            $fotoDir = $rootDir . '/uploads/foto';
             if (!is_dir($fotoDir)) { @mkdir($fotoDir, 0775, true); }
             $fotoExt = ['image/jpeg' => 'jpg', 'image/png' => 'png', 'image/webp' => 'webp'][$detectedFotoMime];
             $fotoPath = 'uploads/foto/' . bin2hex(random_bytes(12)) . '.' . $fotoExt;
-            if (file_put_contents(__DIR__ . '/' . $fotoPath, $raw) === false) {
+            if (file_put_contents($rootDir . '/' . $fotoPath, $raw) === false) {
                 sendJson(['success' => false, 'message' => 'Gagal menyimpan foto, coba lagi.']);
                 break;
             }
@@ -147,14 +161,14 @@ switch ($action) {
             $oldFoto->execute([$nisn]);
             $oldFotoRow = $oldFoto->fetch();
             if ($oldFotoRow && $oldFotoRow['foto'] && strpos($oldFotoRow['foto'], 'uploads/') === 0) {
-                $oldPath = __DIR__ . '/' . $oldFotoRow['foto'];
+                $oldPath = $rootDir . '/' . $oldFotoRow['foto'];
                 if (file_exists($oldPath)) { @unlink($oldPath); }
             }
             $sts = $pdo->prepare("UPDATE siswa SET foto = ? WHERE nisn = ? AND status_siswa = 'aktif'");
             $sts->execute([$fotoPath, $nisn]);
             // PERBAIKAN BUG: rowCount() >= 0 selalu true; harus > 0
             if ($sts->rowCount() > 0) {
-                sendJson(['success' => true, 'message' => 'Foto profil berhasil diperbarui']);
+                sendJson(['success' => true, 'foto' => $fotoPath, 'message' => 'Foto profil berhasil diperbarui']);
             } else {
                 sendJson(['success' => false, 'message' => 'Siswa tidak ditemukan atau tidak ada perubahan']);
             }
@@ -162,10 +176,17 @@ switch ($action) {
 
         case 'addSiswa':
             // PERBAIKAN KEAMANAN: hanya admin yang boleh tambah siswa
-            requireAuth($pdo, $input, ['admin']);
+            requireAuth($pdo, $input, ['admin', 'kepsek', 'sekretaris']);
             $s = $input['siswaData'] ?? $input;
             $addNisn  = trim($s['nisn'] ?? '');
             $addEmail = strtolower(trim($s['email'] ?? ''));
+            if ($addEmail === $addNisn) $addEmail = '';
+
+            $loginConflict = $pdo->prepare("SELECT 1 FROM users WHERE (username = ? OR nip = ?) AND role NOT IN ('siswa', 'alumni') LIMIT 1");
+            $loginConflict->execute([$addNisn, $addNisn]);
+            if ($loginConflict->fetchColumn()) {
+                sendJson(['success' => false, 'message' => 'NISN sudah digunakan sebagai ID akun lain.']);
+            }
 
             // Cek duplikat NISN
             if ($addNisn !== '') {
@@ -185,7 +206,10 @@ switch ($action) {
                 }
             }
 
-            $addTglLahir = !empty($s['tanggalLahir']) ? $s['tanggalLahir'] : null;
+            $addTglLahir = $s['tanggalLahir'] ?? null;
+            if ($addNisn === '' || trim($s['nama'] ?? '') === '' || passwordFromBirthDate($addTglLahir) === null) {
+                sendJson(['success' => false, 'message' => 'Nama, NISN, dan tanggal lahir yang valid wajib diisi.']);
+            }
             $ins = $pdo->prepare("INSERT INTO siswa (nama, nisn, jenis_kelamin, tempat_lahir, tanggal_lahir, agama, nama_ayah, nama_ibu, no_hp, email, kelas, alamat) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
             $ins->execute([
                 $s['nama'] ?? '',
@@ -202,31 +226,12 @@ switch ($action) {
                 $s['alamat'] ?? ''
             ]);
 
-            // Otomatis buat akun login siswa jika NISN diisi dan belum ada di users
-            $akunDibuat = false;
-            if ($addNisn !== '') {
-                $cekU = $pdo->prepare("SELECT id FROM users WHERE username = ?");
-                $cekU->execute([$addNisn]);
-                if (!$cekU->fetch()) {
-                    $defaultPass = $addTglLahir ? date('dmY', strtotime($addTglLahir)) : $addNisn;
-                    $hashedPass  = password_hash($defaultPass, PASSWORD_DEFAULT);
-                    $pdo->prepare("INSERT INTO users (username, password, role, kelas, nip, nama) VALUES (?, ?, 'siswa', ?, NULL, ?)")
-                        ->execute([$addNisn, $hashedPass, $s['kelas'] ?? '', $s['nama'] ?? '']);
-                    $akunDibuat = true;
-                }
-            }
-
-            $msg = 'Siswa berhasil ditambahkan';
-            if ($akunDibuat) {
-                $passInfo = $addTglLahir ? date('dmY', strtotime($addTglLahir)) : $addNisn;
-                $msg .= '. Akun login dibuat otomatis — username: ' . $addNisn . ', password: ' . $passInfo;
-            }
-            sendJson(['success' => true, 'message' => $msg]);
+            sendJson(['success' => true, 'message' => 'Siswa ditambahkan. Akses login aktif dengan NISN dan tanggal lahir (DDMMYYYY).']);
             break;
 
         case 'updateSiswa':
             // PERBAIKAN KEAMANAN: hanya admin yang boleh ubah data siswa
-            requireAuth($pdo, $input, ['admin']);
+            requireAuth($pdo, $input, ['admin', 'kepsek', 'sekretaris']);
             $s = $input['siswaData'] ?? $input;
             $oldNisn = $input['oldNisn'] ?? ($s['oldNisn'] ?? ($s['nisn'] ?? ''));
             $newNisnSiswa = trim($s['nisn'] ?? $oldNisn);
@@ -278,7 +283,7 @@ switch ($action) {
 
         case 'deleteSiswa':
             // PERBAIKAN KEAMANAN: hanya admin yang boleh hapus siswa
-            requireAuth($pdo, $input, ['admin']);
+            requireAuth($pdo, $input, ['admin', 'kepsek', 'sekretaris']);
             $nisn = $input['nisn'] ?? $_GET['nisn'] ?? '';
             // Ambil siswa_id (int) sebelum menghapus, untuk bersihkan tagihan & transaksi terkait
             $qId = $pdo->prepare("SELECT id FROM siswa WHERE nisn = ?");
@@ -295,7 +300,7 @@ switch ($action) {
 
         case 'deleteMultipleSiswa':
             // PERBAIKAN KEAMANAN: hanya admin yang boleh hapus massal
-            requireAuth($pdo, $input, ['admin']);
+            requireAuth($pdo, $input, ['admin', 'kepsek', 'sekretaris']);
             $nisnArray = $input['nisnArray'] ?? [];
             if (!empty($nisnArray)) {
                 $inQuery = implode(',', array_fill(0, count($nisnArray), '?'));
@@ -315,28 +320,36 @@ switch ($action) {
 
         case 'importSiswaBulk':
             // PERBAIKAN KEAMANAN: hanya admin yang boleh import massal
-            requireAuth($pdo, $input, ['admin']);
+            requireAuth($pdo, $input, ['admin', 'kepsek', 'sekretaris']);
             $dataArr = $input['data'] ?? [];
             $added = 0; $skipped = 0;
+            $chk = $pdo->prepare("SELECT id FROM siswa WHERE nisn = ?");
+            $chkBulkEmail = $pdo->prepare("SELECT id FROM siswa WHERE LOWER(email) = ?");
+            $loginConflict = $pdo->prepare("SELECT 1 FROM users WHERE (username = ? OR nip = ?) AND role NOT IN ('siswa', 'alumni') LIMIT 1");
+            $ins = $pdo->prepare("INSERT INTO siswa (nama, nisn, jenis_kelamin, tanggal_lahir, agama, nama_ayah, nama_ibu, no_hp, kelas, alamat, email) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
             foreach ($dataArr as $s) {
                 $nisn = trim(str_replace("'", "", $s['nisn'] ?? ''));
-                if (empty($nisn)) { $skipped++; continue; }
+                $birthDate = $s['tanggalLahir'] ?? null;
+                if ($nisn === '' || trim($s['nama'] ?? '') === '' || passwordFromBirthDate($birthDate) === null) {
+                    $skipped++;
+                    continue;
+                }
                 // Cek duplikat NISN
-                $chk = $pdo->prepare("SELECT id FROM siswa WHERE nisn = ?");
                 $chk->execute([$nisn]);
                 if ($chk->fetch()) { $skipped++; continue; }
                 // Cek duplikat Email (hanya jika email diisi)
+                $loginConflict->execute([$nisn, $nisn]);
+                if ($loginConflict->fetchColumn()) { $skipped++; continue; }
                 $bulkEmail = strtolower(trim($s['email'] ?? ''));
+                if ($bulkEmail === $nisn) $bulkEmail = '';
                 if ($bulkEmail !== '') {
-                    $chkBulkEmail = $pdo->prepare("SELECT id FROM siswa WHERE LOWER(email) = ?");
                     $chkBulkEmail->execute([$bulkEmail]);
                     if ($chkBulkEmail->fetch()) { $skipped++; continue; }
                 }
-                $ins = $pdo->prepare("INSERT INTO siswa (nama, nisn, jenis_kelamin, tanggal_lahir, agama, nama_ayah, nama_ibu, no_hp, kelas, alamat) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
                 $ins->execute([
-                    $s['nama'] ?? '', $nisn, $s['jenisKelamin'] ?? '', $s['tanggalLahir'] ?: null,
+                    $s['nama'] ?? '', $nisn, $s['jenisKelamin'] ?? '', $birthDate,
                     $s['agama'] ?? '', $s['namaAyah'] ?? '', $s['namaIbu'] ?? '',
-                    $s['noHp'] ?? '', $s['kelas'] ?? '', $s['alamat'] ?? ''
+                    $s['noHp'] ?? '', $s['kelas'] ?? '', $s['alamat'] ?? '', $bulkEmail !== '' ? $bulkEmail : null
                 ]);
                 $added++;
             }

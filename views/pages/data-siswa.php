@@ -5,21 +5,21 @@
             <h3 class="font-bold text-base text-gray-800">Direktori Siswa</h3>
             <p class="text-sm text-gray-500 mt-0.5">Kelola data siswa, kelas, dan cetak kartu.</p>
         </div>
-        <div class="grid grid-cols-2 gap-2 w-full sm:w-auto sm:flex sm:flex-wrap sm:justify-end">
+        <div class="grid grid-cols-2 gap-2 w-full sm:w-auto sm:flex sm:flex-wrap sm:justify-end table-action-toolbar">
             <button id="btnBulkDeleteSiswa" onclick="bulkDeleteSiswa()" class="hidden col-span-2 sm:col-span-1 bg-red-600 text-white px-3 py-2 rounded-xl text-xs sm:text-sm font-bold shadow-sm hover:bg-red-700 transition flex items-center justify-center gap-1.5 sm:gap-2 whitespace-nowrap">
                 <i class="fas fa-trash-alt"></i> Hapus Massal (<span class="bulk-count">0</span>)
             </button>
             <button onclick="downloadTemplate('siswa')" class="bg-white hover:bg-gray-50 border border-gray-200 text-gray-700 px-3 py-2 rounded-xl text-xs sm:text-sm font-bold transition flex items-center justify-center gap-1.5 sm:gap-2 shadow-sm whitespace-nowrap" title="Download Template Excel">
-                <i class="fas fa-download text-[#1b2a4a]"></i> Template
+                <i class="fas fa-download text-[#434343]"></i> Template
             </button>
             <button onclick="downloadKartuSiswaBulk()" class="bg-white hover:bg-gray-50 border border-gray-200 text-gray-700 px-3 py-2 rounded-xl text-xs sm:text-sm font-bold transition flex items-center justify-center gap-1.5 sm:gap-2 shadow-sm whitespace-nowrap">
                 <i class="fas fa-id-card text-purple-600"></i> Cetak Kartu
             </button>
             <button onclick="triggerImportSiswa()" class="bg-white hover:bg-gray-50 border border-gray-200 text-gray-700 px-3 py-2 rounded-xl text-xs sm:text-sm font-bold transition flex items-center justify-center gap-1.5 sm:gap-2 shadow-sm whitespace-nowrap">
-                <i class="fas fa-file-excel text-[#1b2a4a]"></i> Import
+                <i class="fas fa-file-excel text-[#434343]"></i> Import
             </button>
             <input type="file" id="fileInputSiswa" accept=".xlsx, .xls, .csv" class="hidden" onchange="handleFileImportSiswa(this)" autocomplete="off">
-            <button onclick="showAddSiswaModal()" class="bg-[#1b2a4a] hover:bg-[#152238] text-white px-3 py-2 rounded-xl text-xs sm:text-sm font-bold transition flex items-center justify-center gap-1.5 sm:gap-2 shadow whitespace-nowrap">
+            <button onclick="showAddSiswaModal()" class="bg-[#14532d] hover:bg-[#123c25] text-white px-3 py-2 rounded-xl text-xs sm:text-sm font-bold transition flex items-center justify-center gap-1.5 sm:gap-2 shadow whitespace-nowrap">
                 <i class="fas fa-plus"></i> Tambah
             </button>
         </div>
@@ -29,20 +29,21 @@
               <select id="filterKelasSiswa" onchange="handleTableClassFilter('siswa', this.value)" class="tbl-select" style="min-width:110px;font-weight:700">
                   <option value="">Semua Kelas</option>
               </select>
+              <button type="button" class="selection-all-button selection-all-mobile" data-selection-for="checkAllSiswa" title="Pilih atau batalkan semua pada halaman ini" onclick="document.getElementById('checkAllSiswa').click()"><i class="fas fa-list-check" aria-hidden="true"></i> Pilih semua</button>
           </div>
           <div class="tbl-toolbar-right">
               <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
                   <i class="fas fa-search text-gray-400 text-xs"></i>
               </div>
-              <input type="text" name="cari_siswa_kotak" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-form-type="other" oninput="handleTableSearch('siswa', this.value)" class="bg-gray-50 border border-gray-200 text-gray-900 text-xs rounded-lg focus:ring-[#5b7aaa] focus:border-[#1b2a4a] block w-full pl-10 p-2 transition-all" placeholder="Cari Nama / Id...">
+              <input type="text" name="cari_siswa_kotak" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-form-type="other" oninput="handleTableSearch('siswa', this.value)" class="bg-gray-50 border border-gray-200 text-gray-900 text-xs rounded-lg focus:ring-[#4a7456] focus:border-[#14532d] block w-full pl-10 p-2 transition-all" placeholder="Cari Nama / Id...">
           </div>
       </div>
       <div class="overflow-x-auto">
           <table class="w-full text-left border-collapse">
               <thead class="bg-gray-50 text-gray-500 text-[10px] uppercase font-semibold border-b border-gray-200">
                   <tr>
-                      <th class="p-3 text-center w-10 hidden md:table-cell"><input type="checkbox" id="checkAllSiswa" onchange="toggleSelectAllSiswa(this)" class="w-3.5 h-3.5 rounded border-gray-300 cursor-pointer accent-[#1b2a4a]" autocomplete="off"></th>
-                      <th class="p-3 text-center w-12">No</th>
+                      <th class="p-3 text-center w-10 hidden md:table-cell"><input type="checkbox" hidden tabindex="-1" id="checkAllSiswa" onchange="toggleSelectAllSiswa(this)" class="w-3.5 h-3.5 rounded border-gray-300 cursor-pointer accent-[#14532d]" autocomplete="off"></th>
+                      <th class="p-3 text-center w-12"><span class="selection-table-heading">No<button type="button" class="selection-all-button" onclick="document.getElementById('checkAllSiswa').click()" title="Pilih atau batalkan semua pada halaman ini" aria-label="Pilih atau batalkan semua pada halaman ini"><i class="fas fa-list-check" aria-hidden="true"></i></button></span></th>
                       <th class="p-3">Nama Lengkap</th>
                       <th class="p-3 hidden md:table-cell">Id</th>
                       <th class="p-3 hidden sm:table-cell">Kelas</th>

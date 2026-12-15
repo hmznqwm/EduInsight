@@ -1,10 +1,10 @@
     /* --- SIAKAD Siswa Dashboard - profesional & natural --- */
     #view-siswa-dashboard {
-      --ink:   #1b2a4a;
-      --ink2:  #334155;
-      --ink3:  #64748b;
-      --line:  #e2e8f0;
-      --bg:    #f8fafc;
+      --ink:   #14532d;
+      --ink2:  #3a4e40;
+      --ink3:  #6c8373;
+      --line:  #e5ede7;
+      --bg:    #f9fbfa;
       --white: #ffffff;
       --amber: #d97706;
       --amber-soft: #fffbeb;
@@ -16,16 +16,30 @@
     }
     #view-siswa-dashboard .sd-wrap {
       display: grid;
-      grid-template-columns: 1fr 300px;
+      grid-template-columns: 1fr 340px;
       gap: 16px;
       max-width: 1150px;
       margin: 0 auto;
+      align-items: stretch;
     }
     /* Kolom utama & sidebar butuh min-width:0 eksplisit - default grid item
        adalah min-width:auto, yang mengikuti lebar minimum konten terlebar
        di dalamnya (mis. <canvas> grafik nilai). Tanpa ini, kolom bisa
        menolak menyusut di layar sempit/tablet dan bikin layout meluber. */
     #view-siswa-dashboard .sd-wrap > * { min-width: 0; }
+    #view-siswa-dashboard .sd-alert-span { grid-column: 1 / -1; }
+    #view-siswa-dashboard .sd-schedule-wrap { margin-top: 0 !important; }
+    #view-siswa-dashboard .sd-profile { display: flex; flex-direction: column; }
+    #view-siswa-dashboard .sd-profile-footer { margin-top: auto; }
+    #view-siswa-dashboard .sd-nilai-wrap {
+      background: var(--white);
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      padding: 18px 20px;
+      display: flex;
+      flex-direction: column;
+    }
+    #view-siswa-dashboard .sd-nilai-wrap.hidden { display: none; }
     @media (max-width: 900px) {
       #view-siswa-dashboard .sd-wrap { grid-template-columns: 1fr; }
     }
@@ -40,7 +54,7 @@
       align-items: flex-start;
       justify-content: space-between;
       gap: 12px;
-      box-shadow: 0 1px 2px rgba(15,23,42,.04);
+      box-shadow: 0 1px 2px rgba(20,37,25,.04);
     }
     #view-siswa-dashboard .sd-topbar-left { flex: 1; min-width: 0; }
     #view-siswa-dashboard .sd-date {
@@ -54,7 +68,7 @@
     #view-siswa-dashboard .sd-greeting {
       font-size: 19px;
       font-weight: 700;
-      color: #0f172a;
+      color: #212121;
       margin: 0 0 2px;
       line-height: 1.25;
     }
@@ -99,16 +113,16 @@
       background: var(--white);
       border: 1px solid var(--line);
       border-radius: 12px;
-      margin-top: 14px;
+      margin-top: 0;
       overflow: hidden;
-      box-shadow: 0 1px 2px rgba(15,23,42,.04);
+      box-shadow: 0 1px 2px rgba(20,37,25,.04);
     }
     #view-siswa-dashboard .sd-schedule-hdr {
       display: flex;
       align-items: center;
       justify-content: space-between;
       padding: 12px 16px;
-      border-bottom: 1px solid #f1f5f9;
+      border-bottom: 1px solid #f3f7f4;
     }
     #view-siswa-dashboard .sd-schedule-hdr-left {
       display: flex;
@@ -118,7 +132,7 @@
     #view-siswa-dashboard .sd-schedule-title {
       font-size: 12.5px;
       font-weight: 700;
-      color: #0f172a;
+      color: #212121;
     }
     #view-siswa-dashboard .sd-schedule-sub {
       font-size: 11px;
@@ -143,12 +157,12 @@
       align-items: center;
       gap: 12px;
       padding: 10px 16px;
-      border-top: 1px solid #f1f5f9;
+      border-top: 1px solid #f3f7f4;
       transition: background .15s;
     }
     #view-siswa-dashboard #jadwalSiswaList .sched-row:first-child { border-top: 0; }
     #view-siswa-dashboard #jadwalSiswaList .sched-row:hover { background: var(--bg); }
-    #view-siswa-dashboard #jadwalSiswaList .sched-row.sched-active { background: #eff6ff; }
+    #view-siswa-dashboard #jadwalSiswaList .sched-row.sched-active { background: #edf8ef; }
     #view-siswa-dashboard #jadwalSiswaList .sched-num {
       width: 26px; height: 26px;
       border-radius: 8px;
@@ -165,20 +179,20 @@
       color: #fff;
     }
     #view-siswa-dashboard #jadwalSiswaList .sched-row.sched-done .sched-num {
-      background: #f8fafc;
-      color: #94a3b8;
+      background: #f9fbfa;
+      color: #ababab;
     }
     #view-siswa-dashboard #jadwalSiswaList .sched-info { flex: 1; min-width: 0; }
     #view-siswa-dashboard #jadwalSiswaList .sched-mapel {
       font-size: 13px;
       font-weight: 600;
-      color: #0f172a;
+      color: #212121;
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
     }
     #view-siswa-dashboard #jadwalSiswaList .sched-row.sched-done .sched-mapel {
-      color: #94a3b8;
+      color: #ababab;
       text-decoration: line-through;
     }
     #view-siswa-dashboard #jadwalSiswaList .sched-meta {
@@ -193,13 +207,13 @@
       border-radius: 999px;
     }
     #view-siswa-dashboard #jadwalSiswaList .chip-live {
-      background: #eff6ff;
+      background: #edf8ef;
       color: var(--ink);
-      border: 1px solid #bfdbfe;
+      border: 1px solid #cbf2d7;
     }
     #view-siswa-dashboard #jadwalSiswaList .chip-done {
       background: var(--bg);
-      color: #94a3b8;
+      color: #ababab;
       border: 1px solid var(--line);
     }
 
@@ -247,7 +261,7 @@
       border: 1px solid var(--line);
       border-radius: 12px;
       overflow: hidden;
-      box-shadow: 0 1px 2px rgba(15,23,42,.04);
+      box-shadow: 0 1px 2px rgba(20,37,25,.04);
     }
     #view-siswa-dashboard .sd-profile-band {
       height: 6px;
@@ -262,7 +276,7 @@
     #view-siswa-dashboard .sd-avatar {
       width: 50px; height: 50px;
       border-radius: 50%;
-      background: #e8ecf4;
+      background: #e8f1e9;
       display: flex; align-items: center; justify-content: center;
       color: var(--ink);
       font-size: 20px;
@@ -274,7 +288,7 @@
     #view-siswa-dashboard .sd-profile-name {
       font-size: 14px;
       font-weight: 700;
-      color: #0f172a;
+      color: #212121;
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
@@ -309,7 +323,7 @@
     #view-siswa-dashboard .sd-pf-val {
       font-size: 13px;
       font-weight: 700;
-      color: #0f172a;
+      color: #212121;
     }
     #view-siswa-dashboard .sd-pf-val.val-active { color: var(--green); }
 
@@ -329,7 +343,7 @@
     }
     #view-siswa-dashboard .sd-action-btn:hover {
       border-color: var(--ink);
-      background: #f8fafc;
+      background: #f9fbfa;
     }
     #view-siswa-dashboard .sd-action-icon {
       width: 32px; height: 32px;
@@ -363,8 +377,8 @@
       color: #fff;
     }
     #view-siswa-dashboard .sd-action-btn.qr-btn .sd-action-label { color: #fff; }
-    #view-siswa-dashboard .sd-action-btn.qr-btn:hover { background: #152238; border-color: #152238; }
+    #view-siswa-dashboard .sd-action-btn.qr-btn:hover { background: #123c25; border-color: #123c25; }
     #view-siswa-dashboard .qr-arrow {
       font-size: 12px;
-      color: #94a3b8;
+      color: #ababab;
     }

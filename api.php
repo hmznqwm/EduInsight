@@ -11,8 +11,26 @@ require_once 'includes/config.php';
 // ============================================================
 (function() use ($pdo) {
     $flagFile = __DIR__ . '/includes/.migrated';
-    if (file_exists($flagFile) && !isset($_GET['force_migrate'])) {
-        return;
+    if (file_exists($flagFile)) {
+        if (!isset($_GET['force_migrate'])) {
+            return;
+        }
+        if (PHP_SAPI !== 'cli') {
+            $migToken = $_COOKIE['siakad_token'] ?? '';
+            if ($migToken === '' && !empty($_SERVER['HTTP_AUTHORIZATION'])) {
+                $ah = $_SERVER['HTTP_AUTHORIZATION'];
+                $migToken = str_starts_with($ah, 'Bearer ') ? substr($ah, 7) : $ah;
+            }
+            $migToken = trim($migToken);
+            if (!preg_match('/^[a-f0-9]{32,128}$/', $migToken)) {
+                return;
+            }
+            $migStmt = $pdo->prepare("SELECT role FROM sessions WHERE token = ? AND expiry > NOW() LIMIT 1");
+            $migStmt->execute([$migToken]);
+            if ($migStmt->fetchColumn() !== 'admin') {
+                return;
+            }
+        }
     }
     $db = $pdo->query("SELECT DATABASE()")->fetchColumn();
     $migrations = [
@@ -31,7 +49,9 @@ require_once 'includes/config.php';
         ['siswa',           'password_custom', "VARCHAR(255) DEFAULT NULL COMMENT 'Password custom hasil reset (jika ada)'"],
         ['siswa',           'email',           "VARCHAR(100) DEFAULT NULL COMMENT 'Email untuk login Google'"],
         ['profil_guru',     'email',           "VARCHAR(100) DEFAULT NULL COMMENT 'Email untuk login Google'"],
+        ['profil_guru',     'foto',            "LONGTEXT DEFAULT NULL COMMENT 'Foto profil guru/pegawai (base64 atau path)'"],
         ['users',           'email',           "VARCHAR(100) DEFAULT NULL COMMENT 'Email untuk login Google (admin/bendahara/staff)'"],
+        ['users',           'foto',            "LONGTEXT DEFAULT NULL COMMENT 'Foto profil user (base64 atau path)'"],
     ];
     $check = $pdo->prepare(
         "SELECT COUNT(*) FROM information_schema.COLUMNS
@@ -180,10 +200,9 @@ if (!preg_match('/^[a-zA-Z0-9_]{1,60}$/', $action)) {
 // Dilewati di localhost/XAMPP, aktif di production hosting
 (function() use ($action) {
     $host = $_SERVER['HTTP_HOST'] ?? '';
+    $hostOnly = strtolower(preg_replace('/:\d+$/', '', $host));
     // Deteksi lingkungan lokal (XAMPP, Laragon, dll) — skip CSRF check
-    $isLocal = in_array($host, ['localhost', '127.0.0.1'], true)
-        || str_contains($host, 'localhost')
-        || str_contains($host, '127.0.0.');
+    $isLocal = in_array($hostOnly, ['localhost', '127.0.0.1', '[::1]', '::1'], true);
     if ($isLocal) return;
 
     $publicActions = ['login', 'loginGoogle', 'requestResetPassword', 'verifyResetOtp',
@@ -192,12 +211,12 @@ if (!preg_match('/^[a-zA-Z0-9_]{1,60}$/', $action)) {
     if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $origin     = $_SERVER['HTTP_ORIGIN'] ?? '';
         $referer    = $_SERVER['HTTP_REFERER'] ?? '';
-        $originHost = parse_url($origin, PHP_URL_HOST) ?? '';
-        $refererHost = parse_url($referer, PHP_URL_HOST) ?? '';
+        $originHost = strtolower(parse_url($origin, PHP_URL_HOST) ?? '');
+        $refererHost = strtolower(parse_url($referer, PHP_URL_HOST) ?? '');
 
         // Untuk loginGoogle, pastikan request berasal dari domain yang sama persis jika Origin dikirimkan browser
         if ($action === 'loginGoogle' && $origin !== '') {
-            if ($originHost !== $host) {
+            if ($originHost !== $hostOnly) {
                 header('Content-Type: application/json; charset=utf-8');
                 http_response_code(403);
                 echo json_encode(['success' => false, 'message' => 'Permintaan ditolak: origin tidak valid.']);
@@ -207,7 +226,7 @@ if (!preg_match('/^[a-zA-Z0-9_]{1,60}$/', $action)) {
 
         // Blokir action non-publik jika origin/referer ada dan tidak cocok persis dengan host
         if (!in_array($action, $publicActions, true)) {
-            if (($origin !== '' && $originHost !== $host) || ($origin === '' && $referer !== '' && $refererHost !== $host)) {
+            if (($origin !== '' && $originHost !== $hostOnly) || ($origin === '' && $referer !== '' && $refererHost !== $hostOnly)) {
                 header('Content-Type: application/json; charset=utf-8');
                 http_response_code(403);
                 echo json_encode(['success' => false, 'message' => 'Permintaan ditolak: origin tidak valid.']);
@@ -230,114 +249,171 @@ $publicApiActions = [
     'requestResetPassword', 'verifyResetOtp', 'setNewPassword',
     'getAppConfig', 'getModeAbsen', 'validateNisn',
     'submitPendaftaran',
+    'getAnalyticsShowcase', 'exportAnalyticsCsv', 'demoLogin',
 ];
 
-$adminRoles      = ['admin'];
-$keuanganRoles   = ['admin', 'bendahara'];
-$akademikRoles   = ['admin', 'guru', 'walikelas'];
-$scanRoles       = ['admin', 'guru', 'walikelas', 'scanner'];
-$inventarisRoles = ['admin', 'kepsek', 'pencatat'];
+$adminRoles           = ['admin'];
+$adminOrKepsek        = ['admin', 'kepsek'];
+$adminKepsekSekre     = ['admin', 'kepsek', 'sekretaris'];
+$keuanganRoles        = ['admin', 'kepsek', 'bendahara'];
+$kasirRoles           = ['admin', 'bendahara'];
+$akademikRoles        = ['admin', 'kepsek', 'guru', 'walikelas'];
+$absensiManageRoles   = ['admin', 'kepsek', 'sekretaris', 'guru', 'walikelas'];
+$scanRoles            = ['admin', 'kepsek', 'sekretaris', 'guru', 'walikelas', 'scanner'];
+$inventarisRoles      = ['admin', 'kepsek', 'pencatat', 'inventaris'];
 
 $rbacPolicy = [
+    // Auth & Profil Akun
+    'verifyUser'               => null,
+    'gantiPassword'            => null,
+    'myGoogleEmail'            => null,
+
     // Siswa & Alumni
-    'getSiswaList'             => ['admin', 'guru', 'walikelas', 'kepsek', 'wakel'],
-    'addSiswa'                 => $adminRoles,
-    'updateSiswa'              => $adminRoles,
-    'deleteSiswa'              => $adminRoles,
-    'deleteMultipleSiswa'      => $adminRoles,
-    'importSiswaBulk'          => $adminRoles,
-    'processIndividualPromotion' => $adminRoles,
-    'processGradePromotion'    => $adminRoles,
-    'getAlumniList'            => ['admin', 'kepsek'],
-    'getAlumniDetail'          => ['admin', 'kepsek'],
-    'deleteAlumni'             => $adminRoles,
-    'deleteMultipleAlumni'     => $adminRoles,
+    'getSiswaList'             => ['admin', 'guru', 'walikelas', 'kepsek', 'sekretaris', 'wakel'],
+    'getSiswaByKelas'          => ['admin', 'guru', 'walikelas', 'kepsek', 'sekretaris', 'wakel'],
+    'getSiswaByNisn'           => ['admin', 'guru', 'walikelas', 'kepsek', 'sekretaris', 'wakel', 'siswa', 'alumni'],
+    'getSiswaForScanCache'     => $scanRoles,
+    'updateFotoSiswa'          => ['admin', 'kepsek', 'sekretaris', 'guru', 'walikelas', 'siswa'],
+    'addSiswa'                 => $adminKepsekSekre,
+    'updateSiswa'              => $adminKepsekSekre,
+    'deleteSiswa'              => $adminKepsekSekre,
+    'deleteMultipleSiswa'      => $adminKepsekSekre,
+    'importSiswaBulk'          => $adminKepsekSekre,
+    'processIndividualPromotion' => $adminOrKepsek,
+    'processGradePromotion'    => $adminOrKepsek,
+    'getAlumniList'            => $adminKepsekSekre,
+    'getAlumniDetail'          => $adminKepsekSekre,
+    'getDaftarTahunLulus'      => ['admin', 'kepsek', 'sekretaris', 'wakel'],
+    'deleteAlumni'             => $adminKepsekSekre,
+    'deleteMultipleAlumni'     => $adminKepsekSekre,
 
     // Guru & User
-    'getGuruList'              => $akademikRoles,
+    'getGuruList'              => ['admin', 'kepsek', 'sekretaris', 'guru', 'walikelas'],
+    'getProfilGuruList'        => ['admin', 'guru', 'walikelas', 'kepsek', 'sekretaris', 'wakel'],
+    'getGuruForScanCache'      => ['admin', 'guru', 'walikelas', 'kepsek', 'sekretaris', 'wakel', 'scanner'],
+    'getManagedUsers'          => $adminRoles,
+    'getGuruMengajarList'      => ['admin', 'guru', 'walikelas', 'kepsek', 'sekretaris', 'wakel'],
+    'getInfoGuru'              => ['admin', 'guru', 'walikelas', 'kepsek', 'sekretaris', 'wakel', 'siswa', 'alumni'],
+    'getProfilSaya'            => null,
+    'updateFotoPegawai'        => ['admin', 'guru', 'walikelas', 'kepsek', 'sekretaris', 'wakel', 'pencatat', 'inventaris', 'bendahara', 'scanner'],
+    'getJadwalMengajarSaya'    => ['admin', 'guru', 'walikelas'],
     'addGuru'                  => $adminRoles,
     'updateGuru'               => $adminRoles,
     'deleteGuru'               => $adminRoles,
     'deleteMultipleGuru'       => $adminRoles,
     'importGuruBulk'           => $adminRoles,
-    'addProfilGuru'            => $adminRoles,
-    'updateProfilGuru'         => $adminRoles,
-    'deleteProfilGuru'         => $adminRoles,
-    'deleteMultipleProfilGuru' => $adminRoles,
-    'importProfilGuruBulk'     => $adminRoles,
-    'setGuruMengajarList'      => $adminRoles,
-    'setKelasWali'             => $adminRoles,
-    'syncGuruRoles'            => $adminRoles,
+    'addProfilGuru'            => $adminKepsekSekre,
+    'updateProfilGuru'         => $adminKepsekSekre,
+    'deleteProfilGuru'         => $adminKepsekSekre,
+    'deleteMultipleProfilGuru' => $adminKepsekSekre,
+    'importProfilGuruBulk'     => $adminKepsekSekre,
+    'setGuruMengajarList'      => $adminKepsekSekre,
+    'setKelasWali'             => $adminKepsekSekre,
+    'syncGuruRoles'            => $adminKepsekSekre,
 
     // Kelas, Mapel, Jadwal
-    'addKelas'                 => $adminRoles,
-    'updateKelas'              => $adminRoles,
-    'setWaliKelas'             => $adminRoles,
-    'deleteKelas'              => $adminRoles,
-    'addMapel'                 => $adminRoles,
-    'updateMapel'              => $adminRoles,
-    'deleteMapel'              => $adminRoles,
-    'addJadwal'                => $adminRoles,
-    'updateJadwal'             => $adminRoles,
-    'deleteMultipleJadwal'     => $adminRoles,
-    'bersihkanDuplikatJadwal'  => $adminRoles,
-    'importJadwalBulk'         => $adminRoles,
+    'getKelasList'             => null,
+    'getDaftarKelas'           => null,
+    'getKelasMaster'           => null,
+    'addKelas'                 => $adminKepsekSekre,
+    'updateKelas'              => $adminKepsekSekre,
+    'setWaliKelas'             => $adminKepsekSekre,
+    'deleteKelas'              => $adminKepsekSekre,
+    'getDaftarMapel'           => null,
+    'getMapelDariGuru'         => null,
+    'getMapelMaster'           => null,
+    'addMapel'                 => $adminKepsekSekre,
+    'updateMapel'              => $adminKepsekSekre,
+    'deleteMapel'              => $adminKepsekSekre,
+    'getJadwalList'            => null,
+    'getJadwalHariIni'         => null,
+    'getJadwalByHari'          => null,
+    'addJadwal'                => $adminKepsekSekre,
+    'updateJadwal'             => $adminKepsekSekre,
+    'deleteMultipleJadwal'     => $adminKepsekSekre,
+    'bersihkanDuplikatJadwal'  => $adminKepsekSekre,
+    'importJadwalBulk'         => $adminKepsekSekre,
 
     // Absensi & Hari Libur & Konfigurasi
     'scanAbsensi'              => $scanRoles,
     'scanAbsensiGuru'          => $scanRoles,
+    'scanUniversal'            => $scanRoles,
     'batchScanAbsensi'         => $scanRoles,
-    'submitDaftarHadirGuru'    => ['admin', 'guru', 'walikelas', 'kepsek', 'wakel', 'scanner'],
-    'updateAbsensiGuruEntryByDate' => $adminRoles,
-    'deleteAbsensiGuruEntry'   => $adminRoles,
-    'addHariLiburRange'        => $adminRoles,
-    'addHariLibur'             => $adminRoles,
-    'updateHariLibur'          => $adminRoles,
-    'deleteHariLibur'          => $adminRoles,
-    'importHariLiburBulk'      => $adminRoles,
-    'saveAppConfig'            => $adminRoles,
-    'setModeAbsen'             => $adminRoles,
+    'getAbsensiToday'          => ['admin', 'guru', 'walikelas', 'kepsek', 'sekretaris', 'wakel', 'scanner', 'siswa'],
+    'getAbsensiList'           => ['admin', 'guru', 'walikelas', 'kepsek', 'sekretaris', 'wakel', 'scanner'],
+    'getAbsensiGuruList'       => ['admin', 'guru', 'walikelas', 'kepsek', 'sekretaris', 'wakel', 'scanner'],
+    'getDaftarHadirByKelasAndTanggal' => ['admin', 'guru', 'walikelas', 'kepsek', 'sekretaris', 'wakel'],
+    'getMonitoringRealtime'    => ['admin', 'guru', 'walikelas', 'kepsek', 'sekretaris', 'wakel'],
+    'getRekapAbsensiRange'     => ['admin', 'guru', 'walikelas', 'kepsek', 'sekretaris', 'wakel'],
+    'getAttendanceStats'       => null,
+    'getAttendanceStatsGuru'   => ['admin', 'guru', 'walikelas', 'kepsek', 'sekretaris', 'wakel'],
+    'getAdminDashboardCounts'  => ['admin', 'kepsek', 'sekretaris', 'wakel', 'superadmin'],
+    'submitDaftarHadirGuru'    => ['admin', 'guru', 'walikelas', 'kepsek', 'sekretaris', 'wakel', 'scanner'],
+    'updateAbsensiStatus'      => $absensiManageRoles,
+    'updateAbsensiEntryByDate' => $absensiManageRoles,
+    'deleteAbsensiEntry'       => $absensiManageRoles,
+    'updateAbsensiGuruEntryByDate' => $adminKepsekSekre,
+    'deleteAbsensiGuruEntry'   => $adminKepsekSekre,
+    'getHariLibur'             => null,
+    'addHariLiburRange'        => $adminKepsekSekre,
+    'addHariLibur'             => $adminKepsekSekre,
+    'updateHariLibur'          => $adminKepsekSekre,
+    'deleteHariLibur'          => $adminKepsekSekre,
+    'importHariLiburBulk'      => $adminKepsekSekre,
+    'saveAppConfig'            => $adminOrKepsek,
+    'setModeAbsen'             => $adminOrKepsek,
 
     // Nilai
+    'getNilaiList'             => ['admin', 'guru', 'walikelas', 'kepsek', 'wakel', 'siswa', 'alumni'],
     'addNilai'                 => $akademikRoles,
     'updateNilai'              => $akademikRoles,
     'deleteNilai'              => $akademikRoles,
     'deleteMultipleNilai'      => $akademikRoles,
     'importNilaiBulk'          => $akademikRoles,
+    'getNilaiKolom'            => $akademikRoles,
     'addNilaiKolom'            => $akademikRoles,
     'deleteNilaiKolom'         => $akademikRoles,
 
     // Perizinan
-    'updateStatusPerizinanSiswa' => $akademikRoles,
-    'deletePerizinanSiswa'     => ['admin', 'guru', 'walikelas', 'siswa'],
-    'updateStatusPerizinan'      => $adminRoles,
-    'deletePerizinan'          => $akademikRoles,
+    'ajukanIzinSiswa'            => ['admin', 'kepsek', 'sekretaris', 'guru', 'walikelas', 'siswa'],
+    'getPerizinanSiswaList'      => ['admin', 'guru', 'walikelas', 'kepsek', 'sekretaris', 'wakel'],
+    'getPerizinanSiswaMilikSaya' => ['admin', 'kepsek', 'sekretaris', 'guru', 'walikelas', 'siswa'],
+    'updateStatusPerizinanSiswa' => $absensiManageRoles,
+    'deletePerizinanSiswa'       => ['admin', 'kepsek', 'sekretaris', 'guru', 'walikelas', 'siswa'],
+    'ajukanIzinGuru'             => $absensiManageRoles,
+    'getPerizinanList'           => ['admin', 'guru', 'walikelas', 'kepsek', 'sekretaris', 'wakel'],
+    'updateStatusPerizinan'      => $adminKepsekSekre,
+    'deletePerizinan'            => $absensiManageRoles,
 
     // Prestasi & Inventaris
     'getPrestasiList'          => $inventarisRoles,
-    'addPrestasi'              => $adminRoles,
-    'updatePrestasi'           => $adminRoles,
-    'deletePrestasi'           => $adminRoles,
-    'deleteMultiplePrestasi'   => $adminRoles,
-    'importPrestasiBulk'       => $adminRoles,
+    'addPrestasi'              => $inventarisRoles,
+    'updatePrestasi'           => $inventarisRoles,
+    'deletePrestasi'           => $inventarisRoles,
+    'deleteMultiplePrestasi'   => $inventarisRoles,
+    'importPrestasiBulk'       => $inventarisRoles,
     'getInventarisList'        => $inventarisRoles,
-    'addInventaris'            => $adminRoles,
-    'updateInventaris'         => $adminRoles,
-    'deleteInventaris'         => $adminRoles,
-    'deleteMultipleInventaris' => $adminRoles,
-    'importInventarisBulk'     => $adminRoles,
+    'addInventaris'            => $inventarisRoles,
+    'updateInventaris'         => $inventarisRoles,
+    'deleteInventaris'         => $inventarisRoles,
+    'deleteMultipleInventaris' => $inventarisRoles,
+    'importInventarisBulk'     => $inventarisRoles,
 
     // Pendaftaran Siswa Baru
-    'getPendaftarList'         => $adminRoles,
-    'setStatusPendaftar'       => $adminRoles,
-    'assignKelasPendaftar'     => $adminRoles,
-    'setStatusPendaftarMasal'  => $adminRoles,
-    'hapusPendaftar'           => $adminRoles,
-    'hapusPendaftarMasal'      => $adminRoles,
+    'getPendaftarList'         => $adminKepsekSekre,
+    'setStatusPendaftar'       => $adminKepsekSekre,
+    'assignKelasPendaftar'     => $adminKepsekSekre,
+    'setStatusPendaftarMasal'  => $adminKepsekSekre,
+    'hapusPendaftar'           => $adminKepsekSekre,
+    'hapusPendaftarMasal'      => $adminKepsekSekre,
+
+    // Statistika & Analitik Admin / Kepsek / Sekretaris / Wali Kelas
+    'getAdminStatistika'       => ['admin', 'kepsek', 'sekretaris', 'guru', 'walikelas'],
+    'getStatistikaTrenDetail'  => ['admin', 'kepsek', 'sekretaris', 'guru', 'walikelas'],
 
     // Keuangan & Tabungan (SIKAS)
     'getStudents'              => $keuanganRoles,
-    'getBills'                 => ['admin', 'bendahara', 'siswa', 'alumni'],
+    'getBills'                 => ['admin', 'kepsek', 'bendahara', 'siswa', 'alumni'],
     'getTransactions'          => $keuanganRoles,
     'addStudent'               => $keuanganRoles,
     'updateStudent'            => $keuanganRoles,
@@ -352,24 +428,40 @@ $rbacPolicy = [
     'updateMasterTagihan'      => $keuanganRoles,
     'deleteMasterTagihan'      => $keuanganRoles,
     'generateBulkBills'        => $keuanganRoles,
-    'processPayment'           => $keuanganRoles,
+    'processPayment'           => $kasirRoles,
     'getDashboardStats'        => $keuanganRoles,
     'getTabunganList'          => $keuanganRoles,
+    'getTabunganSaya'          => ['siswa'],
     'tabunganTransaksi'        => $keuanganRoles,
     'getTabunganRiwayat'       => $keuanganRoles,
     'hapusTabungan'            => $keuanganRoles,
     'hapusTabunganMasal'       => $keuanganRoles,
 
-    // Tahun Ajaran
-    'archiveAndResetYear'      => $adminRoles,
+    // Tahun Ajaran & Laporan
+    'getMonthlyReportData'     => ['admin', 'guru', 'walikelas', 'kepsek', 'sekretaris', 'wakel'],
+    'archiveAndResetYear'      => $adminOrKepsek,
+
+    // E-Journal (Admin, Kepala Sekolah, Sekretaris)
+    'getEjournalList'          => $adminKepsekSekre,
+    'getEjournalAttachment'    => $adminKepsekSekre,
+    'saveEjournal'             => $adminKepsekSekre,
+    'updateStatusEjournal'     => $adminOrKepsek,
+    'deleteEjournal'           => $adminKepsekSekre,
+
+    // Notifikasi & Pesan
+    'getNotifikasiSaya'        => ['admin', 'guru', 'walikelas', 'kepsek', 'sekretaris', 'wakel', 'pencatat', 'inventaris', 'bendahara', 'siswa', 'alumni', 'scanner'],
+    'markNotifikasiRead'       => ['admin', 'guru', 'walikelas', 'kepsek', 'sekretaris', 'wakel', 'pencatat', 'inventaris', 'bendahara', 'siswa', 'alumni', 'scanner'],
+    'sendPesanNotifikasi'      => $adminKepsekSekre,
+    'getPesanTerkirim'         => $adminKepsekSekre,
+    'getNotifikasiRecipients'  => $adminKepsekSekre,
 ];
 
 if (!in_array($action, $publicApiActions, true)) {
-    // null = semua role yang sudah login boleh akses (hanya butuh auth).
-    // Array = hanya role tertentu yang boleh.
-    // Jika action TIDAK ada di $rbacPolicy, default ke null (any-auth),
-    // bukan [] yang akan menolak semua role.
-    $allowedRoles = array_key_exists($action, $rbacPolicy) ? $rbacPolicy[$action] : null;
+    // Fail-closed: action yang tidak terdaftar di $rbacPolicy ditolak.
+    if (!array_key_exists($action, $rbacPolicy)) {
+        sendJson(['success' => false, 'message' => 'Akses ditolak: aksi tidak terdaftar.']);
+    }
+    $allowedRoles = $rbacPolicy[$action];
     $currentSession = requireAuth($pdo, $input, $allowedRoles);
 }
 
@@ -402,6 +494,7 @@ try {
         'deleteAlumni' => 'alumni',
         'deleteMultipleAlumni' => 'alumni',
         'getGuruList' => 'guru',
+        'getManagedUsers' => 'guru',
         'addGuru' => 'guru',
         'updateGuru' => 'guru',
         'deleteGuru' => 'guru',
@@ -419,6 +512,7 @@ try {
         'importProfilGuruBulk' => 'guru',
         'getInfoGuru' => 'guru',
         'getProfilSaya' => 'guru',
+        'updateFotoPegawai' => 'guru',
         'getJadwalMengajarSaya' => 'guru',
         'getGuruForScanCache' => 'guru',
         'getKelasList' => 'kelas-mapel',
@@ -444,6 +538,7 @@ try {
         'importJadwalBulk' => 'kelas-mapel',
         'scanAbsensi' => 'absensi',
         'scanAbsensiGuru' => 'absensi',
+        'scanUniversal' => 'absensi',
         'getAbsensiToday' => 'absensi',
         'getAbsensiList' => 'absensi',
         'getAbsensiGuruList' => 'absensi',
@@ -517,6 +612,7 @@ try {
         'generateBulkBills' => 'keuangan',
         'processPayment' => 'keuangan',
         'getDashboardStats' => 'keuangan',
+        'getAdminDashboardCounts' => 'absensi',
         'getTabunganList' => 'keuangan',
         'getTabunganSaya' => 'keuangan',
         'tabunganTransaksi' => 'keuangan',
@@ -532,12 +628,32 @@ try {
         'setStatusPendaftarMasal' => 'pendaftaran',
         'hapusPendaftar' => 'pendaftaran',
         'hapusPendaftarMasal' => 'pendaftaran',
+        'getNotifikasiSaya' => 'notifikasi',
+        'markNotifikasiRead' => 'notifikasi',
+        'sendPesanNotifikasi' => 'notifikasi',
+        'getPesanTerkirim' => 'notifikasi',
+        'getNotifikasiRecipients' => 'notifikasi',
+        'getAdminStatistika' => 'analytics',
+        'getStatistikaTrenDetail' => 'analytics',
+        'getEjournalList' => 'ejournal',
+        'getEjournalAttachment' => 'ejournal',
+        'saveEjournal' => 'ejournal',
+        'updateStatusEjournal' => 'ejournal',
+        'deleteEjournal' => 'ejournal',
+        'getAnalyticsShowcase' => 'analytics',
+        'exportAnalyticsCsv' => 'analytics',
+        'demoLogin' => 'analytics',
     ];
     if (isset($apiGroupMap[$action])) {
         include __DIR__ . '/includes/api/handlers-' . $apiGroupMap[$action] . '.php';
     } else {
         sendJson(['success' => true, 'message' => 'OK']);
     }
-} catch (Exception $e) {
-    sendJson(['success' => false, 'message' => 'Server Error: ' . $e->getMessage()]);
+} catch (Throwable $e) {
+    error_log('[SIAKAD API] ' . $action . ': ' . $e->getMessage());
+    sendJson([
+        'success' => false,
+        'message' => APP_IS_LOCAL ? 'Server Error: ' . $e->getMessage()
+            : 'Permintaan belum dapat diproses. Silakan coba lagi.',
+    ]);
 }

@@ -16,12 +16,12 @@ function gantiPasswordStrength(v) {
   const levels = [
     { color: '#ef4444', text: 'Lemah',       cls: 'text-red-500' },
     { color: '#f59e0b', text: 'Sedang',      cls: 'text-amber-500' },
-    { color: '#3b82f6', text: 'Kuat',        cls: 'text-blue-500' },
+    { color: '#21804a', text: 'Kuat',        cls: 'text-blue-500' },
     { color: '#10b981', text: 'Sangat Kuat', cls: 'text-emerald-600' }
   ];
   const bars = meter.children;
   for (let i = 0; i < bars.length; i++) {
-    bars[i].style.background = i < score ? levels[Math.max(0, score - 1)].color : '#e5e7eb';
+    bars[i].style.background = i < score ? levels[Math.max(0, score - 1)].color : '#e6eae7';
   }
   if (v.length === 0) {
     label.textContent = 'Kekuatan password';
@@ -92,11 +92,11 @@ function showModalGantiPassword() {
 
 async function loadGoogleEmail() {
   try {
-    const token = localStorage.getItem('siakad_token') || '';
     const res = await (await fetch('api.php?action=myGoogleEmail', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action: 'myGoogleEmail', token })
+      credentials: 'same-origin',
+      body: JSON.stringify({ action: 'myGoogleEmail' })
     })).json();
     if (res.success && res.email) {
       const el = document.getElementById('inputGoogleEmail');
@@ -118,11 +118,11 @@ async function submitGoogleEmail() {
   const btn = document.getElementById('btnSubmitGoogleEmail');
   if (btn) { btn.disabled = true; btn.innerHTML = '<i class="fas fa-circle-notch fa-spin"></i>'; }
   try {
-    const token = localStorage.getItem('siakad_token') || '';
     const res = await (await fetch('api.php?action=myGoogleEmail', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action: 'myGoogleEmail', token, emailGoogle: email })
+      credentials: 'same-origin',
+      body: JSON.stringify({ action: 'myGoogleEmail', emailGoogle: email })
     })).json();
     showMsg(res.message || (res.success ? 'Tersimpan.' : 'Gagal menyimpan.'), !res.success);
   } catch (err) {
@@ -169,11 +169,11 @@ async function submitGantiPassword() {
   if (btn) { btn.disabled = true; btn.innerHTML = '<i class="fas fa-circle-notch fa-spin"></i> Menyimpan...'; }
 
   try {
-    const token = localStorage.getItem('siakad_token') || '';
     const response = await fetch('api.php?action=gantiPassword', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action: 'gantiPassword', token, passwordLama, passwordBaru })
+      credentials: 'same-origin',
+      body: JSON.stringify({ action: 'gantiPassword', passwordLama, passwordBaru })
     });
     const res = await response.json();
 

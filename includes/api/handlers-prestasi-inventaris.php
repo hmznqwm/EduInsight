@@ -215,7 +215,7 @@ switch ($action) {
             try { $pdo->exec("ALTER TABLE inventaris ADD COLUMN IF NOT EXISTS kategori VARCHAR(100) DEFAULT NULL"); } catch(Exception $e) {}
             try { $pdo->exec("ALTER TABLE inventaris ADD COLUMN IF NOT EXISTS satuan VARCHAR(50) DEFAULT NULL"); } catch(Exception $e) {}
             try { $pdo->exec("ALTER TABLE inventaris ADD COLUMN IF NOT EXISTS tanggal_masuk DATE DEFAULT NULL"); } catch(Exception $e) {}
-            $ins = $pdo->prepare("INSERT INTO inventaris (kode_barang, nama_barang, kategori, jumlah, satuan, kondisi, lokasi, tanggal_masuk, keterangan) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) ON DUPLICATE KEY UPDATE nama_barang=VALUES(nama_barang), kategori=VALUES(kategori), jumlah=VALUES(jumlah), satuan=VALUES(satuan), kondisi=VALUES(kondisi), lokasi=VALUES(lokasi)");
+            $ins = $pdo->prepare("INSERT INTO inventaris (kode_barang, nama_barang, kategori, jumlah, satuan, kondisi, lokasi, tanggal_masuk, keterangan) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) ON DUPLICATE KEY UPDATE nama_barang=VALUES(nama_barang), kategori=VALUES(kategori), jumlah=VALUES(jumlah), satuan=VALUES(satuan), kondisi=VALUES(kondisi), lokasi=VALUES(lokasi), tanggal_masuk=VALUES(tanggal_masuk), keterangan=VALUES(keterangan)");
             foreach ($rows as $row) {
                 $namaBarang = $row['namaBarang'] ?? $row['nama'] ?? '';
                 $kodeBarang = $row['kodeBarang'] ?? $row['kode'] ?? '';

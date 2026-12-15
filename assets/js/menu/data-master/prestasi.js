@@ -20,12 +20,12 @@ function loadDataPrestasi() {
                 tableState.prestasi.fullData = result.data;
                 processTableData('prestasi');
             } else {
-                document.getElementById('tbody-prestasi').innerHTML = `<tr><td colspan="8" class="p-8 text-center text-red-500 font-bold"><i class="fas fa-exclamation-triangle mr-2"></i>${result.message}</td></tr>`;
+                document.getElementById('tbody-prestasi').innerHTML = `<tr><td colspan="8" class="p-8 text-center text-red-500 font-bold"><i class="fas fa-exclamation-triangle mr-2"></i>${escapeHtml(result.message)}</td></tr>`;
                 showAlert('error', result.message);
             }
         })
         .withFailureHandler(error => {
-            document.getElementById('tbody-prestasi').innerHTML = `<tr><td colspan="8" class="p-8 text-center text-red-500">Gagal koneksi: ${error}</td></tr>`;
+            document.getElementById('tbody-prestasi').innerHTML = `<tr><td colspan="8" class="p-8 text-center text-red-500">Gagal koneksi: ${escapeHtml(error)}</td></tr>`;
         })
         .getPrestasiList(token);
     }
@@ -38,34 +38,73 @@ function renderPrestasiRows(data, startIdx) {
     }
     tbody.innerHTML = data.map((p, i) => {
     const isSelected = selectedPrestasiIds.has(String(p.id));
+    const pidEsc = escapeHtml(p.id);
     return `
-    <tr class="mobile-action-card hover:bg-gray-50 transition border-b border-gray-50 group select-row-target ${isSelected ? 'bg-blue-50/60 selected-row border-l-4 border-l-[#1b2a4a]' : 'border-l-4 border-l-transparent'}" data-id="${p.id}" data-type="prestasi">
+    <tr class="mobile-action-card hover:bg-gray-50 transition border-b border-gray-50 group select-row-target ${isSelected ? 'bg-blue-50/60 selected-row' : ''}" tabindex="0" data-id="${pidEsc}" data-type="prestasi">
         <td class="p-4 text-center hidden md:table-cell">
-            <input type="checkbox" class="chk-prestasi w-3.5 h-3.5 rounded border-gray-300 cursor-pointer accent-amber-600" value="${p.id}" ${isSelected ? 'checked' : ''} onchange="togglePrestasiRow('${p.id}', this.checked)">
+            <input type="checkbox" hidden tabindex="-1" class="chk-prestasi w-3.5 h-3.5 rounded border-gray-300 cursor-pointer accent-amber-600" value="${pidEsc}" ${isSelected ? 'checked' : ''} onchange="togglePrestasiRow(this.value, this.checked)">
         </td>
         <td class="p-4 text-center text-gray-500 text-sm">${startIdx + i + 1}</td>
         <td class="p-3">
             <div class="flex items-center">
                 <div class="relative mr-2 shrink-0 avatar-badge-slot">
-                    <div class="w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold ${isSelected ? 'bg-[#1b2a4a] text-white' : 'bg-amber-100 text-amber-600'}" data-initial="<i class=&quot;fas fa-trophy&quot;></i>">
+                    <div class="w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold ${isSelected ? 'bg-[#14532d] text-white' : 'bg-amber-100 text-amber-600'}" data-initial="<i class=&quot;fas fa-trophy&quot;></i>">
                         ${isSelected ? '<i class="fas fa-check text-[11px]"></i>' : '<i class="fas fa-trophy"></i>'}
                     </div>
                 </div>
-                <div class="font-semibold text-sm ${p.namaSiswa ? 'text-gray-900' : 'text-gray-400 italic'} whitespace-nowrap">${p.namaSiswa || '(nama kosong)'}</div>
+                <div class="font-semibold text-sm ${p.namaSiswa ? 'text-gray-900' : 'text-gray-400 italic'} whitespace-nowrap">${escapeHtml(p.namaSiswa) || '(nama kosong)'}</div>
             </div>
         </td>
-        <td class="p-3 text-sm text-gray-600">${p.namaKegiatan || '-'}</td>
-        <td class="p-3"><span class="px-2 py-1 bg-amber-50 text-amber-700 rounded text-xs font-bold whitespace-nowrap">${p.tingkat || '-'}</span></td>
-        <td class="p-3 text-sm text-gray-600">${p.peringkat || '-'}</td>
-        <td class="p-4 text-center text-sm text-gray-600">${p.tahun || '-'}</td>
+        <td class="p-3 text-sm text-gray-600">${escapeHtml(p.namaKegiatan || '-')}</td>
+        <td class="p-3"><span class="px-2 py-1 bg-amber-50 text-amber-700 rounded text-xs font-bold whitespace-nowrap">${escapeHtml(p.tingkat || '-')}</span></td>
+        <td class="p-3 text-sm text-gray-600">${escapeHtml(p.peringkat || '-')}</td>
+        <td class="p-4 text-center text-sm text-gray-600">${escapeHtml(p.tahun || '-')}</td>
         <td class="p-4 text-center">
             <div class="flex justify-center space-x-2 opacity-80 group-hover:opacity-100">
-                ${(['admin', 'pencatat'].includes(currentUser.role)) ? `<button onclick='editPrestasi(${JSON.stringify(p)})' class="btn-aksi-tabel aksi-edit" title="Edit"><i class="fas fa-edit"></i></button>` : ''}
+                ${(['admin', 'kepsek', 'pencatat', 'inventaris'].includes(currentUser.role)) ? '<button type="button" class="mobile-master-menu" data-mobile-master-actions aria-label="Tindakan lainnya"><i class="fas fa-ellipsis-h" aria-hidden="true"></i></button>' : ''}
+                <button type="button" onclick='viewPrestasi(${safeJsonAttr(p)})' class="btn-aksi-tabel aksi-lihat" title="Lihat Detail"><i class="fas fa-eye"></i></button>
+                ${(['admin', 'kepsek', 'pencatat', 'inventaris'].includes(currentUser.role)) ? `<button onclick='editPrestasi(${safeJsonAttr(p)})' class="btn-aksi-tabel aksi-edit" title="Edit"><i class="fas fa-edit"></i></button>` : ''}
             </div>
         </td>
     </tr>`;
     }).join('');
     updateSelectAllHeaderState('prestasi');
+}
+function viewPrestasi(p) {
+    if (!p || typeof showModal !== 'function') return;
+    const row = (lbl, val) => `
+        <div class="flex justify-between items-start gap-3 py-2 border-b border-gray-100 dark:border-gray-700/70 last:border-b-0 text-xs">
+            <span class="text-gray-500 dark:text-gray-400 shrink-0">${lbl}</span>
+            <span class="font-semibold text-gray-900 dark:text-gray-100 text-right break-words">${escapeHtml(val || '-')}</span>
+        </div>`;
+    showModal(`
+        <div class="bg-white dark:bg-[#1e2420] rounded-2xl shadow-2xl overflow-hidden border border-gray-100 dark:border-gray-800">
+            <div class="px-5 py-4 bg-[#14532d] flex items-center justify-between gap-3">
+                <div class="flex items-center gap-3 min-w-0">
+                    <div class="w-9 h-9 rounded-xl bg-white/15 text-white flex items-center justify-center shrink-0"><i class="fas fa-trophy text-sm"></i></div>
+                    <div class="min-w-0">
+                        <h3 class="text-sm font-bold text-white truncate">Detail Prestasi Siswa</h3>
+                        <p class="text-[11px] text-white/75 truncate">${escapeHtml(p.namaSiswa || '-')}</p>
+                    </div>
+                </div>
+                <button type="button" onclick="closeModal()" class="text-white/70 hover:text-white p-1.5 rounded-lg hover:bg-white/10 transition"><i class="fas fa-times"></i></button>
+            </div>
+            <div class="p-5 space-y-1 bg-white dark:bg-[#1e2420]">
+                ${row('Nama Siswa', p.namaSiswa)}
+                ${row('NISN', p.nisn)}
+                ${row('Kelas', p.kelas)}
+                ${row('Nama Kegiatan / Lomba', p.namaKegiatan || p.namaPrestasi)}
+                ${row('Jenis / Kategori', p.jenisPrestasi || p.kategori)}
+                ${row('Tingkat', p.tingkat)}
+                ${row('Peringkat', p.peringkat)}
+                ${row('Tahun', p.tahun)}
+                ${row('Keterangan', p.keterangan)}
+            </div>
+            <div class="px-5 py-3 bg-gray-50 dark:bg-[#252c28] border-t border-gray-100 dark:border-gray-800 flex justify-end">
+                <button type="button" onclick="closeModal()" class="px-4 py-1.5 rounded-xl text-xs font-semibold bg-white dark:bg-[#1e2420] border border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-[#2f3833] transition">Tutup</button>
+            </div>
+        </div>
+    `, 'max-w-md');
 }
 function savePrestasi(e, isEdit) {
     e.preventDefault();
@@ -121,7 +160,7 @@ function deletePrestasiConfirm(id, nama) {
         icon: 'warning',
         showCancelButton: true,
         confirmButtonColor: '#EF4444',
-        cancelButtonColor: '#3d5478',
+        cancelButtonColor: '#496c54',
         confirmButtonText: 'Ya, Hapus!',
         cancelButtonText: 'Batal',
         reverseButtons: true
@@ -223,17 +262,7 @@ function deletePrestasiConfirm(id, nama) {
         document.getElementById('fileInputPrestasi').click();
     }
     async function handleFileImportPrestasi(input) {
-        const file = input.files[0];
-        if (!file) return;
-        showLoading();
-        await ensureLib('xlsx');
-        const reader = new FileReader();
-        reader.onload = function(e) {
-            const data = new Uint8Array(e.target.result);
-            const workbook = XLSX.read(data, { type: 'array' });
-            const firstSheetName = workbook.SheetNames[0];
-            const worksheet = workbook.Sheets[firstSheetName];
-            const jsonData = XLSX.utils.sheet_to_json(worksheet, { defval: "" });
+        await readSpreadsheetImport(input, jsonData => {
             if (jsonData.length === 0) {
                 hideLoading();
                 showAlert('error', 'File Excel kosong atau format salah.');
@@ -250,13 +279,7 @@ function deletePrestasiConfirm(id, nama) {
                 return;
             }
             processImportPrestasi(jsonData, input);
-        };
-        reader.onerror = function() {
-            hideLoading();
-            showAlert('error', 'Gagal membaca file.');
-            input.value = '';
-        };
-        reader.readAsArrayBuffer(file);
+        });
     }
     function processImportPrestasi(data, inputElement) {
         const formattedData = data.map(row => {

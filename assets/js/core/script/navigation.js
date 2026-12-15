@@ -34,6 +34,7 @@ var LAST_MENU_KEY = 'absensiLastMenu';
         'Kenaikan Kelas':    function() { loadKenaikanKelas(); },
         'Monitoring':        function() { loadMonitoringAbsensi(); },
         'Kartu Saya':        function() { loadQRCodeSiswa(); },
+        'Kartu Absensi':     function() { loadKartuAbsensi(); },
         'Perizinan Guru':    function() { loadPerizinanGuru(); },
         'Izin Siswa':        function() { showView('view-perizinan-siswa-guru'); setActiveMenu('Izin Siswa'); loadPerizinanSiswaUntukGuru(); },
         'Izin / Sakit':      function() { showView('view-perizinan-siswa'); setActiveMenu('Izin / Sakit'); loadPerizinanSiswaMilikSaya(); },
@@ -43,7 +44,16 @@ var LAST_MENU_KEY = 'absensiLastMenu';
         'Tagihan':         function() { sikasLoadPengaturan(); },
         'Tagihan Saya':      function() { sikasLoadTagihanSaya(); },
         'Tabungan Siswa':    function() { tabunganLoad(); },
+        'Pengaturan':        function() { loadPengaturanAbsensi(); },
         'Tabungan Saya':     function() { tabunganLoadSaya(); },
+        'Notifikasi':        function() { loadNotifikasi(); },
+        'Profil Saya':       function() { loadProfilSaya(); },
+        'Kirim Pesan':       function() { loadKirimPesan(); },
+        'E-Journal':         function() { loadEjournal(); },
+        'Tren Kehadiran':    function() { loadAdminStatistika('tren'); },
+        'Perbandingan Kelas': function() { loadAdminStatistika('kelas'); },
+        'Ketuntasan Mapel':  function() { loadAdminStatistika('mapel'); },
+        'Segmen Risiko':     function() { loadAdminStatistika('risiko'); },
     };
     var _isSavingMenu = false; 
     function saveLastMenu(menuName) {
@@ -61,6 +71,7 @@ var LAST_MENU_KEY = 'absensiLastMenu';
         if (r === 'guru' || r === 'walikelas') return function() { loadGuruDashboard(); };
         if (r === 'siswa') return function() { loadSiswaDashboard(); };
         if (r === 'alumni') return function() { loadSiswaDashboard(); };
+        if (r === 'inventaris') return function() { loadDataInventaris(); };
         if (r === 'pencatat') return function() { loadDataPrestasi(); };
         if (r === 'bendahara') return function() { sikasDashboard(); };
         return function() { loadAdminDashboard(); };
@@ -92,6 +103,18 @@ var LAST_MENU_KEY = 'absensiLastMenu';
     function applyRoleRestrictions() {
         if (!currentUser) return;
         const role = currentUser.role;
+        const adminImportControls = [
+            '#view-data-siswa', '#view-profil-guru', '#view-data-guru', '#view-data-prestasi', '#view-data-inventaris',
+        ];
+        adminImportControls.forEach(id => {
+            document.querySelectorAll(id + ' button[onclick]').forEach(control => {
+                const action = control.getAttribute('onclick') || '';
+                if (/^(downloadTemplate|triggerImport)/.test(action)) {
+                    control.hidden = role !== 'admin';
+                    control.classList.toggle('hidden', role !== 'admin');
+                }
+            });
+        });
         const readOnlyRoles = ['kepsek', 'wakel'];
         if (readOnlyRoles.includes(role)) {
             const blockedOnclick = [
@@ -120,6 +143,7 @@ function showView(viewId) {
         const absensiViews = ['view-absensi', 'view-scanner', 'view-scanner-guru', 'view-daftar-hadir-guru'];
         if (!absensiViews.includes(viewId)) {
             if (typeof stopPolling === 'function') stopPolling();
+            if (typeof dhStopInlineCamera === 'function') dhStopInlineCamera();
             if (typeof cameraPopup !== 'undefined' && cameraPopup && !cameraPopup.closed) {
                 try { cameraPopup.close(); } catch(e) {}
             }
@@ -130,6 +154,7 @@ function showView(viewId) {
         });
         const target = document.getElementById(viewId);
         if (target) {
+            document.getElementById('dashboardStartup')?.remove();
             target.classList.add('active');
             target.style.display = 'block'; 
             target.classList.add('animate-fade-in');
@@ -148,13 +173,22 @@ function showView(viewId) {
             case 'view-scanner-guru': title = "Absensi Guru"; break;
             case 'view-daftar-hadir-guru': title = "Daftar Hadir"; break;
             case 'view-monitoring': title = "Monitoring Realtime"; break;
-            case 'view-kartu-siswa': title = "Kartu Pelajar Digital"; break;
+            case 'view-kartu-siswa': title = "Kartu Saya"; break;
+            case 'view-kartu-absensi': title = "Kartu Absensi"; break;
             case 'view-nilai-siswa': title = "Nilai Siswa"; break;
             case 'view-jadwal-siswa': title = "Jadwal Saya"; break;
             case 'view-perizinan-guru': title = "Perizinan Guru"; break;
+            case 'view-pengaturan': title = "Pengaturan"; break;
             case 'view-perizinan-siswa': title = "Perizinan Saya"; break;
             case 'view-perizinan-siswa-guru': title = "Izin Siswa Masuk"; break;
             case 'view-pendaftar': title = "Pendaftaran Siswa Baru"; break;
+            case 'view-notifikasi': title = "Notifikasi"; break;
+            case 'view-kirim-pesan': title = "Kirim Pesan"; break;
+            case 'view-e-journal': title = "E-Journal Kegiatan & Arsip"; break;
+            case 'view-stat-tren': title = "Tren Kehadiran & Keterlambatan Harian"; break;
+            case 'view-stat-kelas': title = "Perbandingan Kehadiran & Nilai per Kelas"; break;
+            case 'view-stat-mapel': title = "Rata-rata Nilai & Ketuntasan per Mapel"; break;
+            case 'view-stat-risiko': title = "Distribusi Segmen Risiko Siswa"; break;
         }
         document.getElementById('pageTitle').textContent = title;
         closeSidebarMobile();
@@ -226,20 +260,20 @@ function showView(viewId) {
                 padding: 8px 10px;
                 margin-bottom: 2px;
                 border-radius: 10px;
-                color: #64748b;
+                color: #7d7d7d;
                 font-weight: 600;
                 cursor: pointer;
                 white-space: nowrap;
                 gap: 10px;
             }
             #sidebarMenu a:hover {
-                background: #f1f5f9;
-                color: #1b2a4a;
+                background: #f3f7f4;
+                color: #434343;
             }
             #sidebarMenu a.active-menu {
-                background: #1b2a4a;
+                background: #14532d;
                 color: #fff;
-                box-shadow: 0 2px 8px rgba(27,42,74,.25);
+                box-shadow: 0 2px 8px rgba(20,83,45,.25);
             }
             #sidebarMenu a.active-menu i {
                 color: #fff;
@@ -248,18 +282,18 @@ function showView(viewId) {
                 width: 18px;
                 text-align: center;
                 font-size: 13px;
-                color: #94a3b8;
+                color: #ababab;
                 flex-shrink: 0;
             }
             #sidebarMenu a:hover i {
-                color: #1b2a4a;
+                color: #434343;
             }
             .sidebar-group-label {
                 font-size: 10px;
                 font-weight: 800;
                 text-transform: uppercase;
                 letter-spacing: .08em;
-                color: #94a3b8;
+                color: #ababab;
                 padding: 14px 10px 4px;
             }
             #sidebar[data-collapsed="true"] #sidebarMenu a {
@@ -372,7 +406,7 @@ function showView(viewId) {
                 left: calc(100% + 10px);
                 top: 50%;
                 transform: translateY(-50%) scale(0.9);
-                background: rgba(15,23,42,0.92);
+                background: rgba(20,37,25,0.92);
                 color: #fff;
                 font-size: 11px;
                 font-weight: 600;
@@ -473,4 +507,3 @@ function showView(viewId) {
             if (overlay) { overlay.classList.add('hidden'); overlay.style.opacity = '0'; overlay.style.pointerEvents = 'none'; }
         }
     }
-    

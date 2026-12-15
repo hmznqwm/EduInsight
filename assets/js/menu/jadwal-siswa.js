@@ -19,7 +19,7 @@ function loadJadwalSiswa() {
   if (container) {
     container.innerHTML = `
       <div class="py-16 text-center text-gray-400">
-        <i class="fas fa-circle-notch fa-spin text-lg mb-3 block text-[#1b2a4a]/40"></i>
+        <i class="fas fa-circle-notch fa-spin text-lg mb-3 block text-[#434343]/40"></i>
         <p class="text-sm">Memuat jadwal...</p>
       </div>`;
   }
@@ -93,7 +93,7 @@ function renderJadwalSiswaTabel() {
   const hariIni = HARI_NAMES[new Date().getDay()];
 
   // Palet seragam navy  selaras dengan tema aplikasi, tanpa gradasi
-  const HEAD_CLS = 'bg-[#e8ecf4] dark:bg-gray-700 border-[#d0d8e8] dark:border-gray-600';
+  const HEAD_CLS = 'bg-[#e8f1e9] dark:bg-gray-700 border-[#d4e4d7] dark:border-gray-600';
 
   container.innerHTML = hariList.map(hari => {
     const jadwal = (grouped[hari] || []).slice().sort((a, b) => {
@@ -112,7 +112,7 @@ function renderJadwalSiswaTabel() {
       // Format waktu memakai tanda hubung: 07.00 - 07.40
       const waktu = (mulai && selesai) ? `${mulai} - ${selesai}` : (mulai || selesai || j.waktu || '-');
 
-      const rowCls = 'hover:bg-[#f4f6fb] dark:hover:bg-gray-700/50 transition-colors';
+      const rowCls = 'hover:bg-[#f5faf7] dark:hover:bg-gray-700/50 transition-colors';
       const mapelCls = 'font-semibold text-gray-800 dark:text-gray-200';
       const waktuCls = 'text-gray-500 dark:text-gray-400';
       const guruCls  = 'text-gray-500 dark:text-gray-400';
@@ -120,7 +120,7 @@ function renderJadwalSiswaTabel() {
       return `
         <tr class="${rowCls} border-b border-gray-100 dark:border-gray-700 last:border-0">
           <td class="py-2.5 px-3 text-center">
-            <span class="inline-flex items-center justify-center w-7 h-7 rounded-lg ${HEAD_CLS} text-[#1b2a4a] dark:text-blue-300 text-xs font-bold">
+            <span class="inline-flex items-center justify-center w-7 h-7 rounded-lg ${HEAD_CLS} text-[#434343] dark:text-blue-300 text-xs font-bold">
               ${jamKe}
             </span>
           </td>
@@ -142,20 +142,20 @@ function renderJadwalSiswaTabel() {
     }).join('');
 
     return `
-      <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-[#d0d8e8] dark:border-gray-600 ${isToday ? 'ring-2 ring-[#1b2a4a]/25 dark:ring-blue-500/40' : ''} overflow-hidden">
+      <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-[#d4e4d7] dark:border-gray-600 ${isToday ? 'ring-2 ring-[#14532d]/25 dark:ring-blue-500/40' : ''} overflow-hidden">
         <!-- Header hari -->
-        <div class="flex items-center justify-between px-4 py-2.5 ${HEAD_CLS} border-b border-[#d0d8e8] dark:border-gray-600">
+        <div class="flex items-center justify-between px-4 py-2.5 ${HEAD_CLS} border-b border-[#d4e4d7] dark:border-gray-600">
           <div class="flex items-center gap-2.5">
-            <span class="font-bold text-[#1b2a4a] dark:text-blue-300 text-sm">${hari}</span>
-            ${isToday ? `<span class="text-[10px] font-bold text-white bg-[#1b2a4a] dark:bg-blue-600 px-2 py-0.5 rounded-full">Hari Ini</span>` : ''}
+            <span class="font-bold text-[#434343] dark:text-blue-300 text-sm">${hari}</span>
+            ${isToday ? `<span class="text-[10px] font-bold text-white bg-[#14532d] dark:bg-blue-600 px-2 py-0.5 rounded-full">Hari Ini</span>` : ''}
           </div>
-          <span class="text-[11px] font-bold text-[#1b2a4a] dark:text-blue-300 bg-white dark:bg-gray-800 px-2.5 py-1 rounded-full border border-[#d0d8e8] dark:border-gray-600">${jadwal.length} Pelajaran</span>
+          <span class="text-[11px] font-bold text-[#434343] dark:text-blue-300 bg-white dark:bg-gray-800 px-2.5 py-1 rounded-full border border-[#d4e4d7] dark:border-gray-600">${jadwal.length} Pelajaran</span>
         </div>
         <!-- Tabel -->
         <div class="overflow-x-auto">
           <table class="w-full text-left">
             <thead>
-              <tr class="bg-[#fafbfd] dark:bg-gray-700/50 border-b border-gray-100 dark:border-gray-700">
+              <tr class="bg-[#fbfcfb] dark:bg-gray-700/50 border-b border-gray-100 dark:border-gray-700">
                 <th class="py-2 px-3 text-[10px] font-bold text-gray-400 dark:text-gray-500 uppercase tracking-wider text-center w-12">Jam</th>
                 <th class="py-2 px-3 text-[10px] font-bold text-gray-400 dark:text-gray-500 uppercase tracking-wider w-32">Waktu</th>
                 <th class="py-2 px-3 text-[10px] font-bold text-gray-400 dark:text-gray-500 uppercase tracking-wider">Mata Pelajaran</th>

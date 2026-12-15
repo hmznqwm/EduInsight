@@ -20,12 +20,12 @@ function loadDataInventaris() {
                 tableState.inventaris.fullData = result.data;
                 processTableData('inventaris');
             } else {
-                document.getElementById('tbody-inventaris').innerHTML = `<tr><td colspan="9" class="p-8 text-center text-red-500 font-bold"><i class="fas fa-exclamation-triangle mr-2"></i>${result.message}</td></tr>`;
+                document.getElementById('tbody-inventaris').innerHTML = `<tr><td colspan="9" class="p-8 text-center text-red-500 font-bold"><i class="fas fa-exclamation-triangle mr-2"></i>${escapeHtml(result.message)}</td></tr>`;
                 showAlert('error', result.message);
             }
         })
         .withFailureHandler(error => {
-            document.getElementById('tbody-inventaris').innerHTML = `<tr><td colspan="9" class="p-8 text-center text-red-500">Gagal koneksi: ${error}</td></tr>`;
+            document.getElementById('tbody-inventaris').innerHTML = `<tr><td colspan="9" class="p-8 text-center text-red-500">Gagal koneksi: ${escapeHtml(error)}</td></tr>`;
         })
         .getInventarisList(token);
     }
@@ -37,43 +37,80 @@ function renderInventarisRows(data, startIdx) {
         return;
     }
     const kondisiColor = (k) => {
-        if (k === 'Baik') return 'bg-[#e8ecf4] text-[#152238]';
+        if (k === 'Baik') return 'bg-[#e8f1e9] text-[#313131]';
         if (k === 'Rusak Ringan') return 'bg-amber-50 text-amber-700';
         if (k === 'Rusak Berat') return 'bg-red-50 text-red-700';
         return 'bg-gray-100 text-gray-600';
     };
     tbody.innerHTML = data.map((item, i) => {
     const isSelected = selectedInventarisIds.has(String(item.kodeBarang));
+    const kodeEsc = escapeHtml(item.kodeBarang);
     return `
-    <tr class="mobile-action-card hover:bg-gray-50 transition border-b border-gray-50 group select-row-target ${isSelected ? 'bg-blue-50/60 selected-row border-l-4 border-l-[#1b2a4a]' : 'border-l-4 border-l-transparent'}" data-id="${item.kodeBarang}" data-type="inventaris">
+    <tr class="mobile-action-card hover:bg-gray-50 transition border-b border-gray-50 group select-row-target ${isSelected ? 'bg-blue-50/60 selected-row' : ''}" tabindex="0" data-id="${kodeEsc}" data-type="inventaris">
         <td class="p-4 text-center hidden md:table-cell">
-            <input type="checkbox" class="chk-inventaris w-3.5 h-3.5 rounded border-gray-300 cursor-pointer accent-[#1b2a4a]" value="${item.kodeBarang}" ${isSelected ? 'checked' : ''} onchange="toggleInventarisRow('${item.kodeBarang}', this.checked)">
+            <input type="checkbox" hidden tabindex="-1" class="chk-inventaris w-3.5 h-3.5 rounded border-gray-300 cursor-pointer accent-[#14532d]" value="${kodeEsc}" ${isSelected ? 'checked' : ''} onchange="toggleInventarisRow(this.value, this.checked)">
         </td>
         <td class="p-4 text-center text-gray-500 text-sm">${startIdx + i + 1}</td>
         <td class="p-3">
             <div class="flex items-center">
                 <div class="relative mr-2 shrink-0 avatar-badge-slot">
-                    <div class="w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold ${isSelected ? 'bg-[#1b2a4a] text-white' : 'bg-[#d0d8e8] text-[#1b2a4a]'}">
+                    <div class="w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold ${isSelected ? 'bg-[#14532d] text-white' : 'bg-[#d4e4d7] text-[#434343]'}">
                         ${isSelected ? '<i class="fas fa-check text-[11px]"></i>' : '<i class="fas fa-box"></i>'}
                     </div>
                 </div>
-                <div class="font-semibold text-sm text-gray-900 whitespace-nowrap">${item.namaBarang}</div>
+                <div class="font-semibold text-sm text-gray-900 whitespace-nowrap">${escapeHtml(item.namaBarang)}</div>
             </div>
         </td>
-        <td class="p-3 text-sm text-gray-600 font-mono whitespace-nowrap">${item.kodeBarang}</td>
-        <td class="p-3 text-sm text-gray-600">${item.kategori || '-'}</td>
-        <td class="p-3 text-center text-sm text-gray-700 font-bold whitespace-nowrap">${item.jumlah || 0} ${item.satuan || ''}</td>
-        <td class="p-3"><span class="px-2 py-1 rounded text-xs font-bold whitespace-nowrap ${kondisiColor(item.kondisi)}">${item.kondisi || '-'}</span></td>
-        <td class="p-3 text-sm text-gray-600">${item.lokasi || '-'}</td>
+        <td class="p-3 text-sm text-gray-600 font-mono whitespace-nowrap">${kodeEsc}</td>
+        <td class="p-3 text-sm text-gray-600">${escapeHtml(item.kategori || '-')}</td>
+        <td class="p-3 text-center text-sm text-gray-700 font-bold whitespace-nowrap">${escapeHtml(item.jumlah || 0)} ${escapeHtml(item.satuan || '')}</td>
+        <td class="p-3"><span class="px-2 py-1 rounded text-xs font-bold whitespace-nowrap ${kondisiColor(item.kondisi)}">${escapeHtml(item.kondisi || '-')}</span></td>
+        <td class="p-3 text-sm text-gray-600">${escapeHtml(item.lokasi || '-')}</td>
         <td class="p-4 text-center">
             <div class="flex justify-center space-x-2 opacity-80 group-hover:opacity-100">
-                ${(['admin', 'pencatat'].includes(currentUser.role)) ? `<button onclick='editInventaris(${JSON.stringify(item)})' class="btn-aksi-tabel aksi-edit" title="Edit"><i class="fas fa-edit"></i></button>` : ''}
+                ${(['admin', 'kepsek', 'pencatat', 'inventaris'].includes(currentUser.role)) ? '<button type="button" class="mobile-master-menu" data-mobile-master-actions aria-label="Tindakan lainnya"><i class="fas fa-ellipsis-h" aria-hidden="true"></i></button>' : ''}
+                <button type="button" onclick='viewInventaris(${safeJsonAttr(item)})' class="btn-aksi-tabel aksi-lihat" title="Lihat Detail"><i class="fas fa-eye"></i></button>
+                ${(['admin', 'kepsek', 'pencatat', 'inventaris'].includes(currentUser.role)) ? `<button onclick='editInventaris(${safeJsonAttr(item)})' class="btn-aksi-tabel aksi-edit" title="Edit"><i class="fas fa-edit"></i></button>` : ''}
                 
             </div>
         </td>
     </tr>`;
     }).join('');
     updateSelectAllHeaderState('inventaris');
+}
+function viewInventaris(item) {
+    if (!item || typeof showModal !== 'function') return;
+    const row = (lbl, val) => `
+        <div class="flex justify-between items-start gap-3 py-2 border-b border-gray-100 dark:border-gray-700/70 last:border-b-0 text-xs">
+            <span class="text-gray-500 dark:text-gray-400 shrink-0">${lbl}</span>
+            <span class="font-semibold text-gray-900 dark:text-gray-100 text-right break-words">${escapeHtml(val || '-')}</span>
+        </div>`;
+    showModal(`
+        <div class="bg-white dark:bg-[#1e2420] rounded-2xl shadow-2xl overflow-hidden border border-gray-100 dark:border-gray-800">
+            <div class="px-5 py-4 bg-[#14532d] flex items-center justify-between gap-3">
+                <div class="flex items-center gap-3 min-w-0">
+                    <div class="w-9 h-9 rounded-xl bg-white/15 text-white flex items-center justify-center shrink-0"><i class="fas fa-box text-sm"></i></div>
+                    <div class="min-w-0">
+                        <h3 class="text-sm font-bold text-white truncate">Detail Inventaris</h3>
+                        <p class="text-[11px] text-white/75 truncate">${escapeHtml(item.namaBarang || '-')}</p>
+                    </div>
+                </div>
+                <button type="button" onclick="closeModal()" class="text-white/70 hover:text-white p-1.5 rounded-lg hover:bg-white/10 transition"><i class="fas fa-times"></i></button>
+            </div>
+            <div class="p-5 space-y-1 bg-white dark:bg-[#1e2420]">
+                ${row('Kode Barang', item.kodeBarang)}
+                ${row('Nama Barang', item.namaBarang)}
+                ${row('Kategori', item.kategori)}
+                ${row('Jumlah', (item.jumlah || 0) + ' ' + (item.satuan || ''))}
+                ${row('Kondisi', item.kondisi)}
+                ${row('Lokasi', item.lokasi)}
+                ${row('Keterangan', item.keterangan)}
+            </div>
+            <div class="px-5 py-3 bg-gray-50 dark:bg-[#252c28] border-t border-gray-100 dark:border-gray-800 flex justify-end">
+                <button type="button" onclick="closeModal()" class="px-4 py-1.5 rounded-xl text-xs font-semibold bg-white dark:bg-[#1e2420] border border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-[#2f3833] transition">Tutup</button>
+            </div>
+        </div>
+    `, 'max-w-md');
 }
 function saveInventaris(e, isEdit) {
     e.preventDefault();
@@ -126,7 +163,7 @@ function deleteInventarisConfirm(kode, nama) {
         icon: 'warning',
         showCancelButton: true,
         confirmButtonColor: '#EF4444',
-        cancelButtonColor: '#3d5478',
+        cancelButtonColor: '#496c54',
         confirmButtonText: 'Ya, Hapus!',
         cancelButtonText: 'Batal',
         reverseButtons: true
@@ -215,7 +252,7 @@ function deleteInventarisConfirm(kode, nama) {
                     </div>
                     <div class="flex justify-end gap-3 pt-4 border-t border-gray-100">
                         <button type="button" onclick="closeModal()" class="px-6 py-2.5 rounded-xl text-gray-600 font-medium hover:bg-gray-100 transition">Batal</button>
-                        <button type="submit" class="px-6 py-2.5 bg-[#1b2a4a] text-white rounded-xl font-bold shadow-lg hover:bg-[#152238] transition transform active:scale-95">Simpan Data</button>
+                        <button type="submit" class="px-6 py-2.5 bg-[#14532d] text-white rounded-xl font-bold shadow-lg hover:bg-[#123c25] transition transform active:scale-95">Simpan Data</button>
                     </div>
                     ${isEdit ? `<input type="hidden" name="oldKodeBarang" value="${item.kodeBarang}">` : ''}
                 </form>
@@ -226,17 +263,7 @@ function deleteInventarisConfirm(kode, nama) {
         document.getElementById('fileInputInventaris').click();
     }
     async function handleFileImportInventaris(input) {
-        const file = input.files[0];
-        if (!file) return;
-        showLoading();
-        await ensureLib('xlsx');
-        const reader = new FileReader();
-        reader.onload = function(e) {
-            const data = new Uint8Array(e.target.result);
-            const workbook = XLSX.read(data, { type: 'array' });
-            const firstSheetName = workbook.SheetNames[0];
-            const worksheet = workbook.Sheets[firstSheetName];
-            const jsonData = XLSX.utils.sheet_to_json(worksheet, { defval: "" });
+        await readSpreadsheetImport(input, jsonData => {
             if (jsonData.length === 0) {
                 hideLoading();
                 showAlert('error', 'File Excel kosong atau format salah.');
@@ -253,13 +280,7 @@ function deleteInventarisConfirm(kode, nama) {
                 return;
             }
             processImportInventaris(jsonData, input);
-        };
-        reader.onerror = function() {
-            hideLoading();
-            showAlert('error', 'Gagal membaca file.');
-            input.value = '';
-        };
-        reader.readAsArrayBuffer(file);
+        });
     }
     function processImportInventaris(data, inputElement) {
         const formattedData = data.map(row => {

@@ -1,3 +1,110 @@
+var _daftarGoogleToken = '';
+var _daftarGoogleEmail = '';
+var _daftarRequireGoogle = false;
+
+function _escapeDaftarHtml(s) {
+    return String(s === null || s === undefined ? '' : s)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+}
+
+function _decodeGoogleJwtPayload(token) {
+    try {
+        var part = String(token || '').split('.')[1] || '';
+        part = part.replace(/-/g, '+').replace(/_/g, '/');
+        while (part.length % 4) part += '=';
+        return JSON.parse(decodeURIComponent(escape(atob(part))));
+    } catch (e) {
+        return null;
+    }
+}
+
+function _applyDaftarGoogleState(token, email) {
+    _daftarGoogleToken = token || '';
+    _daftarGoogleEmail = email || '';
+    var pendingEl = document.getElementById('daftarGooglePending');
+    var verifiedEl = document.getElementById('daftarGoogleVerified');
+    var emailLabel = document.getElementById('daftarGoogleEmail');
+    var wrap = document.getElementById('formSectionsWrap');
+    var emailInput = document.getElementById('dEmail');
+
+    if (_daftarGoogleToken && _daftarGoogleEmail) {
+        if (pendingEl) pendingEl.style.display = 'none';
+        if (verifiedEl) verifiedEl.style.display = 'flex';
+        if (emailLabel) emailLabel.textContent = _daftarGoogleEmail;
+        if (wrap) wrap.style.display = '';
+        if (emailInput) {
+            emailInput.value = _daftarGoogleEmail;
+            emailInput.readOnly = true;
+            emailInput.closest('.field')?.classList.remove('invalid');
+        }
+    } else if (_daftarRequireGoogle) {
+        if (pendingEl) pendingEl.style.display = '';
+        if (verifiedEl) verifiedEl.style.display = 'none';
+        if (wrap) wrap.style.display = 'none';
+        if (emailInput) {
+            emailInput.value = '';
+            emailInput.readOnly = false;
+        }
+    }
+}
+
+window.previewPendaftaranTanpaGoogle = function() {
+    var wrap = document.getElementById('formSectionsWrap');
+    var gate = document.getElementById('daftarGoogleGate');
+    if (gate) gate.style.display = 'none';
+    if (wrap) wrap.style.display = 'block';
+    try { window.scrollTo({ top: 0, behavior: 'smooth' }); } catch (e) { window.scrollTo(0, 0); }
+};
+
+function _initDaftarGoogleSignIn(clientId) {
+    if (!clientId) {
+        var st = document.getElementById('daftarGoogleStatus');
+        if (st) st.textContent = 'Login Google belum dikonfigurasi pada server. Hubungi admin sekolah.';
+        return;
+    }
+    var btnWrap = document.getElementById('daftarGoogleBtn');
+    if (!btnWrap) return;
+
+    var attempts = 0;
+    function tryRender() {
+        if (window.google && window.google.accounts && window.google.accounts.id) {
+            window.google.accounts.id.initialize({
+                client_id: clientId,
+                callback: function(response) {
+                    var cred = response && response.credential ? response.credential : '';
+                    var payload = _decodeGoogleJwtPayload(cred);
+                    if (!cred || !payload || !payload.email) {
+                        showToast('error', 'Login Google Gagal', 'Token Google tidak valid. Silakan coba lagi.');
+                        return;
+                    }
+                    _applyDaftarGoogleState(cred, payload.email);
+                    showToast('success', 'Akun Google Terhubung', payload.email);
+                }
+            });
+            btnWrap.innerHTML = '';
+            window.google.accounts.id.renderButton(btnWrap, {
+                theme: 'outline',
+                size: 'large',
+                text: 'signin_with',
+                shape: 'rectangular',
+                locale: 'id'
+            });
+            return;
+        }
+        if (attempts++ < 30) {
+            setTimeout(tryRender, 200);
+        } else {
+            var st = document.getElementById('daftarGoogleStatus');
+            if (st) st.textContent = 'Gagal memuat tombol Google Sign-In. Periksa koneksi internet Anda lalu muat ulang.';
+        }
+    }
+    tryRender();
+}
+
 function toggleDaftarTheme() {
     var isDark = document.documentElement.classList.toggle('dark');
     try { localStorage.setItem('siakad_theme', isDark ? 'dark' : 'light'); } catch(e) {}
@@ -12,6 +119,29 @@ document.addEventListener('DOMContentLoaded', function() {
     var sun  = document.getElementById('daftarIconSun');
     if (moon) moon.style.display = isDark ? 'none' : '';
     if (sun)  sun.style.display  = isDark ? '' : 'none';
+
+    var ds = document.body ? document.body.dataset : {};
+    _daftarRequireGoogle = ds.pendaftaranGoogle !== '0';
+    if (ds.pendaftaranEnabled !== '0' && _daftarRequireGoogle) {
+        _initDaftarGoogleSignIn(ds.googleClientId || '');
+    }
+
+    var btnGanti = document.getElementById('btnGantiGoogle');
+    if (btnGanti) {
+        btnGanti.addEventListener('click', function() {
+            if (window.google && window.google.accounts && window.google.accounts.id) {
+                try { window.google.accounts.id.disableAutoSelect(); } catch(e) {}
+            }
+            _applyDaftarGoogleState('', '');
+        });
+    }
+
+    var btnDaftar = document.getElementById('btnDaftar');
+    if (btnDaftar) btnDaftar.addEventListener('click', handleSubmit);
+    var btnBatalModal = document.getElementById('btnBatalModal');
+    if (btnBatalModal) btnBatalModal.addEventListener('click', tutupModal);
+    var btnYakin = document.getElementById('btnYakin');
+    if (btnYakin) btnYakin.addEventListener('click', kirimPendaftaran);
 });
 // ─── TOAST ───
 function showToast(type, title, msg, duration) {
@@ -28,8 +158,8 @@ function showToast(type, title, msg, duration) {
     t.innerHTML =
         '<div class="toast-ico">' + icons[type] + '</div>' +
         '<div class="toast-body">' +
-            '<div class="toast-title">' + title + '</div>' +
-            (msg ? '<div class="toast-msg">' + msg + '</div>' : '') +
+            '<div class="toast-title">' + _escapeDaftarHtml(title) + '</div>' +
+            (msg ? '<div class="toast-msg">' + _escapeDaftarHtml(msg) + '</div>' : '') +
         '</div>' +
         '<button class="toast-close" onclick="removeToast(this.parentElement)" title="Tutup">✕</button>';
     container.appendChild(t);
@@ -82,7 +212,6 @@ uploadZone.addEventListener('drop', function(e){
 var fields = [
     {id:'dNama', check: function(v){ return v.trim()!=''; }},
     {id:'dNisn', check: function(v){ return v.trim()!=''; }},
-    {id:'dKelas', check: function(v){ return v!=''; }, isSelect:true},
     {id:'dJk', check: function(v){ return v!=''; }, isSelect:true},
     {id:'dAgama', check: function(v){ return v!=''; }, isSelect:true},
     {id:'dTempat', check: function(v){ return v.trim()!=''; }},
@@ -132,18 +261,21 @@ function g(id){ return document.getElementById(id).value.trim(); }
 
 // ─── SUBMIT FLOW ───
 function handleSubmit() {
+    if (_daftarRequireGoogle && !_daftarGoogleToken) {
+        showToast('warn', 'Login Google Diperlukan', 'Silakan masuk menggunakan akun Google terlebih dahulu.');
+        return;
+    }
     if (!validateAll()) return;
     // isi modal summary
     var rows = [
         ['Nama', g('dNama')],
         ['NISN', g('dNisn')],
-        ['Jurusan', g('dKelas')],
         ['Email', g('dEmail')],
         ['No. HP', g('dHp')],
         ['Berkas', bekasFile ? bekasFile.name : '-']
     ];
     var html = rows.map(function(r){
-        return '<div class="modal-row"><span class="lbl">'+r[0]+'</span><span class="val">'+r[1]+'</span></div>';
+        return '<div class="modal-row"><span class="lbl">'+_escapeDaftarHtml(r[0])+'</span><span class="val">'+_escapeDaftarHtml(r[1])+'</span></div>';
     }).join('');
     document.getElementById('modalSummary').innerHTML = html;
     bukaModal();
@@ -176,7 +308,7 @@ async function kirimPendaftaran() {
     var payload = {
         nama: g('dNama'),
         nisn: g('dNisn'),
-        kelasMinat: g('dKelas'),
+        kelasMinat: '',
         jenisKelamin: document.getElementById('dJk').value,
         tempatLahir: g('dTempat'),
         tanggalLahir: document.getElementById('dTgl').value,
@@ -187,7 +319,8 @@ async function kirimPendaftaran() {
         email: g('dEmail'),
         alamat: document.getElementById('dAlamat').value.trim(),
         berkasNama: berkasNama,
-        berkasB64: berkasB64
+        berkasB64: berkasB64,
+        googleIdToken: _daftarGoogleToken
     };
 
     try {
@@ -206,10 +339,9 @@ async function kirimPendaftaran() {
             document.getElementById('suksesMsg').textContent =
                 (json.message||'') + ' Admin sekolah akan segera memverifikasi pendaftaran Anda.';
             document.getElementById('suksesSummary').innerHTML =
-                '<div class="sukses-row"><span class="lbl">Nama</span><span class="val">'+ g('dNama') +'</span></div>'+
-                '<div class="sukses-row"><span class="lbl">NISN</span><span class="val">'+ g('dNisn') +'</span></div>'+
-                '<div class="sukses-row"><span class="lbl">Jurusan</span><span class="val">'+ g('dKelas') +'</span></div>'+
-                '<div class="sukses-row"><span class="lbl">Kontak</span><span class="val">'+ g('dHp') +'</span></div>';
+                '<div class="sukses-row"><span class="lbl">Nama</span><span class="val">'+ _escapeDaftarHtml(g('dNama')) +'</span></div>'+
+                '<div class="sukses-row"><span class="lbl">NISN</span><span class="val">'+ _escapeDaftarHtml(g('dNisn')) +'</span></div>'+
+                '<div class="sukses-row"><span class="lbl">Kontak</span><span class="val">'+ _escapeDaftarHtml(g('dHp')) +'</span></div>';
             window.scrollTo({top:0, behavior:'smooth'});
             showToast('success', 'Pendaftaran Berhasil!', 'Silakan tunggu konfirmasi dari sekolah.', 6000);
         } else {

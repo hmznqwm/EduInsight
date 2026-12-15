@@ -40,6 +40,22 @@
   }
 
   var LIBS = {
+    leaflet: function () {
+      var css = document.createElement('link');
+      css.rel = 'stylesheet';
+      css.href = 'assets/leaflet-1.9.4/leaflet.css?v=1.9.4';
+      var styled = new Promise(function (resolve, reject) {
+        css.onload = resolve;
+        css.onerror = reject;
+      });
+      document.head.appendChild(css);
+      return Promise.all([styled, loadScript('assets/leaflet-1.9.4/leaflet.js?v=1.9.4')])
+        .catch(function (error) {
+          css.remove();
+          delete cache.leaflet;
+          throw error;
+        });
+    },
     xlsx: function () {
       return loadScript('https://cdn.sheetjs.com/xlsx-latest/package/dist/xlsx.full.min.js');
     },
@@ -62,7 +78,12 @@
 
   window.ensureLib = function (name) {
     if (!LIBS[name]) return Promise.reject(new Error('Lib tidak dikenal: ' + name));
-    if (!cache[name]) cache[name] = LIBS[name]();
+    if (!cache[name]) {
+      cache[name] = LIBS[name]().catch(function (error) {
+        delete cache[name];
+        throw error;
+      });
+    }
     return cache[name];
   };
 })();

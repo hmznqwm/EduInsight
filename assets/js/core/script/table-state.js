@@ -72,71 +72,63 @@ function updateBulkDeleteUI(type) {
         btn.classList.add('hidden');
     }
 }
-function updateSelectAllHeaderState(type) {
-    const selector = bulkRowClassMap[type];
-    const headerId = bulkHeaderIdMap[type];
-    const rows = document.querySelectorAll(selector);
-    const header = document.getElementById(headerId);
+function syncSelectAllIndicator(header, rows) {
     if (!header) return;
-    header.checked = rows.length > 0 && Array.from(rows).every(cb => cb.checked);
+    const count = Array.from(rows).filter(row => row.checked).length;
+    header.checked = rows.length > 0 && count === rows.length;
+    header.indeterminate = count > 0 && count < rows.length;
+
+    const buttons = [
+        ...(header.closest('thead')?.querySelectorAll('.selection-all-button') || []),
+        ...document.querySelectorAll(`[data-selection-for="${CSS.escape(header.id)}"]`)
+    ];
+    buttons.forEach(button => {
+        button.disabled = rows.length === 0;
+        button.setAttribute('aria-pressed', header.indeterminate ? 'mixed' : String(header.checked));
+    });
+}
+function updateSelectAllHeaderState(type) {
+    const rows = document.querySelectorAll(bulkRowClassMap[type]);
+    rows.forEach(cb => cb.closest('tr')?.setAttribute('aria-selected', String(cb.checked)));
+    syncSelectAllIndicator(document.getElementById(bulkHeaderIdMap[type]), rows);
     updateBulkDeleteUI(type);
 }
-function updateRowHighlight(type, id, checked) {
-    const selector = (bulkRowClassMap[type] || '') + `[value="${id}"]`;
-    const chk = document.querySelector(selector);
-    if (chk) {
-        chk.checked = checked; // Sync checked state
-        const tr = chk.closest('tr');
-        if (tr) {
-            if (checked) {
-                tr.classList.add('bg-blue-50/60', 'selected-row', 'border-l-[#1b2a4a]');
-                tr.classList.remove('border-l-transparent');
-            } else {
-                tr.classList.remove('bg-blue-50/60', 'selected-row', 'border-l-[#1b2a4a]');
-                tr.classList.add('border-l-transparent');
-            }
-            // Avatar baris berubah jadi indikator biru bertanda centang (gaya Gmail)
-            // saat dipilih -- terutama membantu di HP, karena kolom checkbox
-            // disembunyikan pada breakpoint mobile.
-            const slot = tr.querySelector('.avatar-badge-slot');
-            const avatar = slot ? slot.firstElementChild : null;
-            if (avatar) {
-                if (checked) {
-                    // Simpan isi asli avatar (huruf inisial ATAU ikon FontAwesome) sebagai
-                    // innerHTML, bukan textContent -- supaya avatar berbasis ikon (mis. trofi
-                    // prestasi, kotak inventaris) juga bisa dikembalikan dengan benar.
-                    if (avatar.dataset.initial === undefined) {
-                        avatar.dataset.initial = avatar.innerHTML.trim();
-                        avatar.dataset.origClass = avatar.className;
-                    }
-                    avatar.classList.remove('bg-[#d0d8e8]', 'text-[#1b2a4a]', 'bg-amber-100', 'text-amber-600');
-                    avatar.classList.add('bg-[#1b2a4a]', 'text-white');
-                    avatar.innerHTML = '<i class="fas fa-check text-[11px]"></i>';
-                } else {
-                    avatar.classList.remove('bg-[#1b2a4a]', 'text-white');
-                    if (avatar.dataset.origClass) {
-                        avatar.classList.add(...avatar.dataset.origClass.split(' '));
-                    } else {
-                        avatar.classList.add('bg-[#d0d8e8]', 'text-[#1b2a4a]');
-                    }
-                    avatar.innerHTML = avatar.dataset.initial || '';
-                }
-            }
-        }
-    }
+function applyBulkRowHighlight(type, checkbox, checked) {
+    checkbox.checked = checked;
+    const row = checkbox.closest('tr');
+    if (!row) return;
+    row.classList.toggle('selected-row', checked);
+    row.classList.toggle('bg-blue-50/60', checked);
+    row.setAttribute('aria-selected', String(checked));
+
+    const avatar = row.querySelector('.avatar-badge-slot > :first-child');
+    if (!avatar) return;
+    const baseColors = type === 'prestasi' ? ['bg-amber-100', 'text-amber-600'] : ['bg-[#d4e4d7]', 'text-[#434343]'];
+    const selectedColors = ['bg-[#14532d]', 'text-white'];
+    avatar.classList.remove(...(checked ? baseColors : selectedColors));
+    avatar.classList.add(...(checked ? selectedColors : baseColors));
+    if (checked) avatar.innerHTML = '<i class="fas fa-check text-[11px]" aria-hidden="true"></i>';
+    else if (type === 'prestasi') avatar.innerHTML = '<i class="fas fa-trophy" aria-hidden="true"></i>';
+    else if (type === 'inventaris') avatar.innerHTML = '<i class="fas fa-box" aria-hidden="true"></i>';
+    else avatar.textContent = avatar.dataset.initial || '';
 }
-function toggleSelectAllSiswa(source) {
-    document.querySelectorAll('.chk-siswa').forEach(cb => {
-        cb.checked = source.checked;
-        if (source.checked) {
-            selectedSiswaIds.add(String(cb.value));
-            updateRowHighlight('siswa', cb.value, true);
-        } else {
-            selectedSiswaIds.delete(String(cb.value));
-            updateRowHighlight('siswa', cb.value, false);
-        }
+function updateRowHighlight(type, id, checked) {
+    const selector = `${bulkRowClassMap[type]}[value="${CSS.escape(String(id))}"]`;
+    const checkbox = document.querySelector(selector);
+    if (checkbox) applyBulkRowHighlight(type, checkbox, checked);
+}
+function toggleBulkRows(type, source) {
+    const set = bulkSelectSetMap[type]();
+    document.querySelectorAll(bulkRowClassMap[type]).forEach(cb => {
+        if (source.checked) set.add(String(cb.value));
+        else set.delete(String(cb.value));
+        applyBulkRowHighlight(type, cb, source.checked);
     });
-    updateBulkDeleteUI('siswa');
+    updateSelectAllHeaderState(type);
+}
+
+function toggleSelectAllSiswa(source) {
+    toggleBulkRows('siswa', source);
 }
 function toggleSiswaRow(nisn, checked) {
     if (checked) selectedSiswaIds.add(String(nisn));
@@ -145,17 +137,7 @@ function toggleSiswaRow(nisn, checked) {
     updateSelectAllHeaderState('siswa');
 }
 function toggleSelectAllGuru(source) {
-    document.querySelectorAll('.chk-guru').forEach(cb => {
-        cb.checked = source.checked;
-        if (source.checked) {
-            selectedGuruIds.add(String(cb.value));
-            updateRowHighlight('guru', cb.value, true);
-        } else {
-            selectedGuruIds.delete(String(cb.value));
-            updateRowHighlight('guru', cb.value, false);
-        }
-    });
-    updateBulkDeleteUI('guru');
+    toggleBulkRows('guru', source);
 }
 function toggleGuruRow(username, checked) {
     if (checked) selectedGuruIds.add(String(username));
@@ -164,17 +146,7 @@ function toggleGuruRow(username, checked) {
     updateSelectAllHeaderState('guru');
 }
 function toggleSelectAllNilai(source) {
-    document.querySelectorAll('.nilai-cb').forEach(cb => {
-        cb.checked = source.checked;
-        if (source.checked) {
-            selectedNilaiIds.add(String(cb.value));
-            updateRowHighlight('nilai', cb.value, true);
-        } else {
-            selectedNilaiIds.delete(String(cb.value));
-            updateRowHighlight('nilai', cb.value, false);
-        }
-    });
-    updateSelectAllHeaderState('nilai');
+    toggleBulkRows('nilai', source);
     if (typeof updateBulkNilaiBtn === 'function') updateBulkNilaiBtn();
 }
 function toggleNilaiRow(id, checked) {
@@ -185,12 +157,7 @@ function toggleNilaiRow(id, checked) {
     if (typeof updateBulkNilaiBtn === 'function') updateBulkNilaiBtn();
 }
 function toggleSelectAllProfilGuru(source) {
-    document.querySelectorAll('.chk-guruprofil').forEach(cb => {
-        cb.checked = source.checked;
-        if (source.checked) selectedProfilGuruIds.add(String(cb.value));
-        else selectedProfilGuruIds.delete(String(cb.value));
-    });
-    updateBulkDeleteUI('guruprofil');
+    toggleBulkRows('guruprofil', source);
 }
 function toggleProfilGuruRow(nip, checked) {
     if (checked) selectedProfilGuruIds.add(String(nip));
@@ -199,17 +166,7 @@ function toggleProfilGuruRow(nip, checked) {
     updateSelectAllHeaderState('guruprofil');
 }
 function toggleSelectAllAlumni(source) {
-    document.querySelectorAll('.chk-alumni').forEach(cb => {
-        cb.checked = source.checked;
-        if (source.checked) {
-            selectedAlumniIds.add(String(cb.value));
-            updateRowHighlight('alumni', cb.value, true);
-        } else {
-            selectedAlumniIds.delete(String(cb.value));
-            updateRowHighlight('alumni', cb.value, false);
-        }
-    });
-    updateBulkDeleteUI('alumni');
+    toggleBulkRows('alumni', source);
 }
 function toggleAlumniRow(nisn, checked) {
     if (checked) selectedAlumniIds.add(String(nisn));
@@ -218,12 +175,7 @@ function toggleAlumniRow(nisn, checked) {
     updateSelectAllHeaderState('alumni');
 }
 function toggleSelectAllPrestasi(source) {
-    document.querySelectorAll('.chk-prestasi').forEach(cb => {
-        cb.checked = source.checked;
-        if (source.checked) selectedPrestasiIds.add(String(cb.value));
-        else selectedPrestasiIds.delete(String(cb.value));
-    });
-    updateBulkDeleteUI('prestasi');
+    toggleBulkRows('prestasi', source);
 }
 function togglePrestasiRow(id, checked) {
     if (checked) selectedPrestasiIds.add(String(id));
@@ -232,12 +184,7 @@ function togglePrestasiRow(id, checked) {
     updateSelectAllHeaderState('prestasi');
 }
 function toggleSelectAllInventaris(source) {
-    document.querySelectorAll('.chk-inventaris').forEach(cb => {
-        cb.checked = source.checked;
-        if (source.checked) selectedInventarisIds.add(String(cb.value));
-        else selectedInventarisIds.delete(String(cb.value));
-    });
-    updateBulkDeleteUI('inventaris');
+    toggleBulkRows('inventaris', source);
 }
 function toggleInventarisRow(kode, checked) {
     if (checked) selectedInventarisIds.add(String(kode));
@@ -254,7 +201,7 @@ function bulkDeleteSiswa() {
         icon: 'warning',
         showCancelButton: true,
         confirmButtonColor: '#EF4444',
-        cancelButtonColor: '#3d5478',
+        cancelButtonColor: '#496c54',
         confirmButtonText: `Ya, Hapus ${ids.length} Data!`,
         cancelButtonText: 'Batal',
         reverseButtons: true
@@ -290,7 +237,7 @@ function bulkDeleteGuru() {
         icon: 'warning',
         showCancelButton: true,
         confirmButtonColor: '#EF4444',
-        cancelButtonColor: '#3d5478',
+        cancelButtonColor: '#496c54',
         confirmButtonText: `Ya, Hapus ${ids.length} Akun!`,
         cancelButtonText: 'Batal',
         reverseButtons: true
@@ -326,7 +273,7 @@ function bulkDeleteProfilGuru() {
         icon: 'warning',
         showCancelButton: true,
         confirmButtonColor: '#EF4444',
-        cancelButtonColor: '#3d5478',
+        cancelButtonColor: '#496c54',
         confirmButtonText: `Ya, Hapus ${ids.length} Data!`,
         cancelButtonText: 'Batal',
         reverseButtons: true
@@ -363,7 +310,7 @@ function bulkDeleteAlumni() {
         icon: 'warning',
         showCancelButton: true,
         confirmButtonColor: '#EF4444',
-        cancelButtonColor: '#3d5478',
+        cancelButtonColor: '#496c54',
         confirmButtonText: `Ya, Hapus ${ids.length} Data!`,
         cancelButtonText: 'Batal',
         reverseButtons: true
@@ -399,7 +346,7 @@ function bulkDeletePrestasi() {
         icon: 'warning',
         showCancelButton: true,
         confirmButtonColor: '#EF4444',
-        cancelButtonColor: '#3d5478',
+        cancelButtonColor: '#496c54',
         confirmButtonText: `Ya, Hapus ${ids.length} Data!`,
         cancelButtonText: 'Batal',
         reverseButtons: true
@@ -435,7 +382,7 @@ function bulkDeleteInventaris() {
         icon: 'warning',
         showCancelButton: true,
         confirmButtonColor: '#EF4444',
-        cancelButtonColor: '#3d5478',
+        cancelButtonColor: '#496c54',
         confirmButtonText: `Ya, Hapus ${ids.length} Data!`,
         cancelButtonText: 'Batal',
         reverseButtons: true
@@ -471,7 +418,7 @@ function bulkDeleteNilai() {
         icon: 'warning',
         showCancelButton: true,
         confirmButtonColor: '#EF4444',
-        cancelButtonColor: '#3d5478',
+        cancelButtonColor: '#496c54',
         confirmButtonText: `Ya, Hapus ${ids.length} Data!`,
         cancelButtonText: 'Batal',
         reverseButtons: true
@@ -550,21 +497,8 @@ function handleTableStatusFilter(type, status) {
         }
     }
 
-// Aksi kartu mobile untuk Data Inventaris & Data Prestasi.
-// Tekan lama kartu (bukan scroll) untuk membuka menu Edit/Hapus.
-(function initMobileMasterLongPress() {
-    if (window.__masterLongPressReady) return;
-    window.__masterLongPressReady = true;
-    let timer = null;
-    let startX = 0;
-    let startY = 0;
-    let activeCard = null;
-
-    function clearPress() {
-        if (timer) { clearTimeout(timer); timer = null; }
-        activeCard = null;
-    }
-
+// Menu tindakan pada kartu Inventaris dan Prestasi.
+(function initMobileMasterActions() {
     function getItem(card) {
         const type = card?.dataset?.type;
         const id = card?.dataset?.id;
@@ -638,33 +572,9 @@ function handleTableStatusFilter(type, status) {
         });
     }
 
-    document.addEventListener('pointerdown', function (event) {
-        if (window.innerWidth > 767) return;
-        const card = event.target.closest?.('tr.mobile-action-card');
-        if (!card) return;
-        if (event.target.closest('button, input, select, a, textarea, label')) return;
-        clearPress();
-        activeCard = card;
-        startX = event.clientX;
-        startY = event.clientY;
-        timer = setTimeout(() => {
-            if (activeCard === card) {
-                activeCard.classList.add('mobile-longpress-active');
-                showMobileMasterActions(card);
-                timer = null;
-            }
-        }, 550);
-    }, { passive: true });
-
-    document.addEventListener('pointermove', function (event) {
-        if (!timer || !activeCard) return;
-        if (Math.abs(event.clientX - startX) > 8 || Math.abs(event.clientY - startY) > 8) clearPress();
-    }, { passive: true });
-    document.addEventListener('pointerup', clearPress, { passive: true });
-    document.addEventListener('pointercancel', clearPress, { passive: true });
-    document.addEventListener('scroll', clearPress, { passive: true });
-    document.addEventListener('contextmenu', function (event) {
-        if (window.innerWidth <= 767 && event.target.closest?.('tr.mobile-action-card')) event.preventDefault();
+    document.addEventListener('click', event => {
+        const trigger = event.target.closest('[data-mobile-master-actions]');
+        if (trigger) showMobileMasterActions(trigger.closest('tr'));
     });
 })();
 
@@ -730,4 +640,3 @@ function processTableData(type) {
             btnNext.disabled = currentPage >= totalPages;
         }
     }
-    

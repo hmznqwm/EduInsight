@@ -29,7 +29,7 @@ function loadDataSiswa() {
         let options = '<option value="">Semua Kelas</option>';
         if (dataKelas && dataKelas.length > 0) {
             dataKelas.forEach(kelas => {
-                options += `<option value="${kelas}">${kelas}</option>`;
+                options += `<option value="${escapeHtml(kelas)}">${escapeHtml(kelas)}</option>`;
             });
         }
         dropdown.innerHTML = options;
@@ -55,11 +55,11 @@ function loadDataSiswa() {
             (result.data || []).forEach(s => { window._siswaMap[String(s.nisn)] = s; });
             processTableData('siswa');
         } else {
-            document.getElementById('tbody-siswa').innerHTML = `<tr><td colspan="6" class="p-8 text-center text-red-500"><i class="fas fa-exclamation-circle mr-2"></i>${result.message || 'Gagal memuat data siswa.'}</td></tr>`;
+            document.getElementById('tbody-siswa').innerHTML = `<tr><td colspan="6" class="p-8 text-center text-red-500"><i class="fas fa-exclamation-circle mr-2"></i>${escapeHtml(result.message || 'Gagal memuat data siswa.')}</td></tr>`;
             showAlert('error', result.message);
         }
     }).withFailureHandler(err => {
-        document.getElementById('tbody-siswa').innerHTML = `<tr><td colspan="6" class="p-8 text-center text-red-500"><i class="fas fa-exclamation-circle mr-2"></i>Gagal memuat data: ${err && err.message ? err.message : 'terjadi kesalahan'}</td></tr>`;
+        document.getElementById('tbody-siswa').innerHTML = `<tr><td colspan="6" class="p-8 text-center text-red-500"><i class="fas fa-exclamation-circle mr-2"></i>Gagal memuat data: ${escapeHtml(err && err.message ? err.message : 'terjadi kesalahan')}</td></tr>`;
         console.error('loadDataSiswa error:', err);
     }).getSiswaList(filterKelas); 
 }
@@ -80,26 +80,26 @@ function renderSiswaRows(data, startIdx) {
             const isSelected = selectedSiswaIds.has(nisn);
             const checked = isSelected ? 'checked' : '';
             return `
-        <tr class="hover:bg-gray-50 transition border-b border-gray-50 group select-row-target ${isSelected ? 'bg-blue-50/60 selected-row border-l-4 border-l-[#1b2a4a]' : 'border-l-4 border-l-transparent'}" data-id="${nisn}" data-type="siswa">
+        <tr class="hover:bg-gray-50 transition border-b border-gray-50 group select-row-target ${isSelected ? 'bg-blue-50/60 selected-row' : ''}" tabindex="0" data-id="${nisnAttr}" data-type="siswa">
             <td class="p-1.5 md:p-3 text-center hidden md:table-cell">
-                <input type="checkbox" class="chk-siswa w-3.5 h-3.5 rounded border-gray-300 cursor-pointer accent-[#1b2a4a]" value="${nisnAttr}" ${checked} data-nisn="${nisnAttr}" onchange="toggleSiswaRow(this.dataset.nisn, this.checked)">
+                <input type="checkbox" hidden tabindex="-1" class="chk-siswa w-3.5 h-3.5 rounded border-gray-300 cursor-pointer accent-[#14532d]" value="${nisnAttr}" ${checked} data-nisn="${nisnAttr}" onchange="toggleSiswaRow(this.dataset.nisn, this.checked)">
             </td>
             <td class="p-1.5 md:p-3 text-center text-gray-500 text-[10px] md:text-sm">${startIdx + i + 1}</td>
             <td class="p-1.5 md:p-3">
                 <div class="flex items-center">
                     <div class="relative mr-3 shrink-0 avatar-badge-slot">
-                        <div class="w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold transition-colors duration-150 ${isSelected ? 'bg-[#1b2a4a] text-white' : 'bg-[#d0d8e8] text-[#1b2a4a]'}" data-initial="${(siswa.nama || '?').charAt(0)}">
-                            ${isSelected ? '<i class="fas fa-check text-[11px]"></i>' : (siswa.nama || '?').charAt(0)}
+                        <div class="w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold transition-colors duration-150 ${isSelected ? 'bg-[#14532d] text-white' : 'bg-[#d4e4d7] text-[#434343]'}" data-initial="${escapeHtml((siswa.nama || '?').charAt(0))}">
+                            ${isSelected ? '<i class="fas fa-check text-[11px]"></i>' : escapeHtml((siswa.nama || '?').charAt(0))}
                         </div>
                     </div>
                     <div class="min-w-0">
-                        <div class="font-bold text-xs md:text-sm text-gray-900 truncate">${siswa.nama || '-'}</div>
-                        <div class="text-[10px] text-gray-400 md:hidden font-mono mt-0.5">${nisn}</div>
+                        <div class="font-bold text-xs md:text-sm text-gray-900 truncate">${escapeHtml(siswa.nama || '-')}</div>
+                        <div class="text-[10px] text-gray-400 md:hidden font-mono mt-0.5">${escapeHtml(nisn)}</div>
                     </div>
                 </div>
             </td>
-            <td class="p-1.5 md:p-3 hidden md:table-cell text-sm text-gray-600 font-mono">${nisn}</td>
-            <td class="p-1.5 md:p-3 hidden sm:table-cell"><span class="px-2 py-1 bg-[#e8ecf4] text-[#152238] rounded text-xs font-bold">${siswa.kelas || '-'}</span></td>
+            <td class="p-1.5 md:p-3 hidden md:table-cell text-sm text-gray-600 font-mono">${escapeHtml(nisn)}</td>
+            <td class="p-1.5 md:p-3 hidden sm:table-cell"><span class="px-2 py-1 bg-[#e8f1e9] text-[#313131] rounded text-xs font-bold">${escapeHtml(siswa.kelas || '-')}</span></td>
             <td class="p-1.5 md:p-3 text-center">
                 <div class="flex justify-center space-x-1.5 md:space-x-2 opacity-80 group-hover:opacity-100">
                     <button data-nisn="${nisnAttr}" data-aksi="view" class="btn-aksi-siswa btn-aksi-tabel aksi-lihat text-[10px] md:text-xs" title="Lihat Detail">
@@ -189,26 +189,26 @@ function saveSiswa(e, isEdit) {
     }
 function createSiswaModal(s = null) {
         const isEdit = s !== null;
-        const inputClass = "w-full bg-white border border-gray-200 text-gray-900 text-sm rounded-xl focus:ring-4 focus:ring-[#5b7aaa]/20 focus:border-[#1b2a4a] focus:bg-white transition-all p-3 placeholder-gray-400";
+        const inputClass = "w-full bg-white border border-gray-200 text-gray-900 text-sm rounded-xl focus:ring-4 focus:ring-[#4a7456]/20 focus:border-[#14532d] focus:bg-white transition-all p-3 placeholder-gray-400";
         const labelClass = "block mb-1.5 text-[11px] font-bold text-gray-500 uppercase tracking-wider";
         const sectionTitle = (icon, title) => `
             <div class="flex items-center gap-2 mb-3">
-                <div class="w-7 h-7 rounded-lg bg-[#1b2a4a] flex items-center justify-center shrink-0">
+                <div class="w-7 h-7 rounded-lg bg-[#14532d] flex items-center justify-center shrink-0">
                     <i class="fas fa-${icon} text-white text-xs"></i>
                 </div>
-                <h4 class="text-sm font-extrabold text-[#152238]">${title}</h4>
-                <span class="flex-1 h-px bg-gradient-to-r from-[#d0d8e8] to-transparent"></span>
+                <h4 class="text-sm font-extrabold text-[#313131]">${title}</h4>
+                <span class="flex-1 h-px bg-gradient-to-r from-[#d4e4d7] to-transparent"></span>
             </div>`;
         return `
         <div class="bg-white rounded-2xl shadow-2xl overflow-hidden">
-            <div class="px-6 py-5 bg-gradient-to-r from-[#1b2a4a] to-[#152238] flex justify-between items-center">
+            <div class="px-6 py-5 bg-gradient-to-r from-[#14532d] to-[#123c25] flex justify-between items-center">
                 <div class="flex items-center gap-3">
                     <div class="w-10 h-10 rounded-xl bg-white/10 backdrop-blur flex items-center justify-center ring-1 ring-white/20">
                         <i class="fas fa-user-graduate text-white text-lg"></i>
                     </div>
                     <div>
                         <h3 class="text-base font-bold text-white">${isEdit ? 'Edit Data Siswa' : 'Registrasi Siswa Baru'}</h3>
-                        <p class="text-[11px] text-[#a0b0cc] font-medium">Lengkapi data identitas siswa</p>
+                        <p class="text-[11px] text-[#bcbcbc] font-medium">Lengkapi data identitas siswa</p>
                     </div>
                 </div>
                 <button onclick="closeModal()" class="text-white/60 hover:text-white hover:bg-white/10 p-2 rounded-xl transition"><i class="fas fa-times text-lg"></i></button>
@@ -272,7 +272,7 @@ function createSiswaModal(s = null) {
                             </div>
                         </div>
                     </div>
-                    <div class="bg-[#f4f6fb] border border-[#d0d8e8]/60 rounded-2xl p-5">
+                    <div class="bg-[#f5faf7] border border-[#d4e4d7]/60 rounded-2xl p-5">
                         ${sectionTitle('users', 'Orang Tua & Kontak')}
                         <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                             <div>
@@ -299,7 +299,7 @@ function createSiswaModal(s = null) {
                     </div>
                     <div class="flex justify-end gap-3 pt-4 border-t border-gray-100">
                         <button type="button" onclick="closeModal()" class="px-6 py-3 rounded-xl text-gray-600 font-bold hover:bg-gray-100 transition">Batal</button>
-                        <button type="submit" class="px-6 py-3 bg-gradient-to-r from-[#1b2a4a] to-[#23365e] hover:from-[#152238] hover:to-[#1b2a4a] text-white rounded-xl font-bold shadow-lg shadow-[#b8c4d8]/50 transition transform active:scale-95 flex items-center gap-2">
+                        <button type="submit" class="px-6 py-3 bg-gradient-to-r from-[#14532d] to-[#2f523a] hover:from-[#123c25] hover:to-[#14532d] text-white rounded-xl font-bold shadow-lg shadow-[#bed2c4]/50 transition transform active:scale-95 flex items-center gap-2">
                             <i class="fas fa-save text-sm"></i> Simpan Data
                         </button>
                     </div>
@@ -313,7 +313,7 @@ function createSiswaModal(s = null) {
     }
     function createViewSiswaModal(s) {
         return `
-            <div class="bg-gradient-to-r from-[#1b2a4a] to-[#152238] px-4 py-3 text-white flex justify-between items-center shrink-0">
+            <div class="bg-gradient-to-r from-[#14532d] to-[#123c25] px-4 py-3 text-white flex justify-between items-center shrink-0">
                 <div class="flex gap-2.5 items-center min-w-0">
                     <div class="w-9 h-9 bg-white/10 rounded-lg flex items-center justify-center text-sm font-bold ring-1 ring-white/20 shrink-0 uppercase">
                         ${(s.nama || '-').charAt(0)}
@@ -364,8 +364,8 @@ function deleteSiswaConfirm(nisn, nama) {
             text: `Data siswa "${nama}" akan dihapus secara permanen. Tindakan ini tidak dapat dibatalkan!`,
             icon: 'warning',
             showCancelButton: true,
-            confirmButtonColor: '#EF4444', 
-            cancelButtonColor: '#3d5478',  
+            confirmButtonColor: '#EF4444',
+            cancelButtonColor: '#496c54',
             confirmButtonText: 'Ya, Hapus!',
             cancelButtonText: 'Batal',
             reverseButtons: true
@@ -403,40 +403,24 @@ function deleteSiswaConfirm(nisn, nama) {
         document.getElementById('fileInputSiswa').click();
     }
 async function handleFileImportSiswa(input) {
-        const file = input.files[0];
-        if (!file) return;
-        showLoading(); 
-        await ensureLib('xlsx');
-        const reader = new FileReader();
-        reader.onload = function(e) {
-            const data = new Uint8Array(e.target.result);
-            const workbook = XLSX.read(data, { type: 'array' });
-            const firstSheetName = workbook.SheetNames[0];
-            const worksheet = workbook.Sheets[firstSheetName];
-            const jsonData = XLSX.utils.sheet_to_json(worksheet, { defval: "" });
-            if (jsonData.length === 0) {
-                hideLoading();
-                showAlert('error', 'File Excel kosong atau format salah.');
-                input.value = ''; 
-                return;
-            }
-            const firstRow = jsonData[0];
-            const hasNama = firstRow.hasOwnProperty('Nama') || firstRow.hasOwnProperty('Nama Lengkap');
-            const hasNISN = firstRow.hasOwnProperty('NISN') || firstRow.hasOwnProperty('Id');
-            if (!hasNama || !hasNISN) {
-                hideLoading();
-                showAlert('error', 'Format Excel salah! Pastikan ada kolom header: Nama Lengkap dan NISN. Gunakan tombol "Download Template" untuk mendapatkan format yang benar.');
-                input.value = '';
-                return;
-            }
-            processImportSiswa(jsonData, input);
-        };
-        reader.onerror = function() {
+    await readSpreadsheetImport(input, jsonData => {
+        if (jsonData.length === 0) {
             hideLoading();
-            showAlert('error', 'Gagal membaca file.');
+            showAlert('error', 'File Excel kosong atau format salah.');
             input.value = '';
-        };
-        reader.readAsArrayBuffer(file);
+            return;
+        }
+        const firstRow = jsonData[0];
+        const hasNama = firstRow.hasOwnProperty('Nama') || firstRow.hasOwnProperty('Nama Lengkap');
+        const hasNISN = firstRow.hasOwnProperty('NISN') || firstRow.hasOwnProperty('Id');
+        if (!hasNama || !hasNISN) {
+            hideLoading();
+            showAlert('error', 'Format Excel salah! Pastikan ada kolom header: Nama Lengkap dan NISN. Gunakan tombol "Download Template" untuk mendapatkan format yang benar.');
+            input.value = '';
+            return;
+        }
+        processImportSiswa(jsonData, input);
+    });
     }
 function processImportSiswa(data, inputElement) {
         const formattedData = data.map(row => {

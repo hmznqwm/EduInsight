@@ -44,7 +44,7 @@
       var status=document.getElementById('inlineCamStatus');
       var tip=document.getElementById('inlineCamTip');
       if(loading) loading.style.display='flex';
-      if(status){status.style.color='#94a3b8';status.textContent='Memulai kamera...';}
+      if(status){status.style.color='#9bb1a2';status.textContent='Memulai kamera...';}
       if(tip) tip.style.display='none';
       if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){
         if(loading) loading.style.display='none';
@@ -70,7 +70,7 @@
           if(_started)return; _started=true;
           video.play().then(function(){
             if(loading) loading.style.display='none';
-            if(status){status.style.color='#94a3b8';status.textContent='Arahkan QR ke kamera';}
+            if(status){status.style.color='#9bb1a2';status.textContent='Arahkan QR ke kamera';}
             _inlineBeginScan();
           }).catch(function(e){
             clearTimeout(timeoutId);
@@ -154,7 +154,7 @@
           _inlineScanLoop=setInterval(tryDecode,100);return;
         }
         var s=document.createElement('script');
-        s.src='https://unpkg.com/@zxing/library@0.19.1/umd/index.min.js';
+        s.src='https://cdn.jsdelivr.net/npm/@zxing/library@0.19.1/umd/index.min.js';
         s.onload=function(){_inlineScanLoop=setInterval(tryDecode,100);};
         s.onerror=function(){
           var s2=document.createElement('script');
@@ -187,7 +187,7 @@
       if(aim){
         var corners=aim.querySelectorAll('div[style*="border"]');
         corners.forEach(function(c){c.style.borderColor='#f59e0b';});
-        setTimeout(function(){corners.forEach(function(c){c.style.borderColor='#6366f1';});},400);
+        setTimeout(function(){corners.forEach(function(c){c.style.borderColor='#7fd59a';});},400);
       }
       _inlineHandleResult(t);
     }
@@ -201,7 +201,7 @@
       // berikutnya (guru/siswa lain) langsung kebaca tanpa nunggu.
       try{window.postMessage({type:'QR_SCAN_RESULT',nisn:text.trim(),ts:Date.now()},'*');}catch(e){}
       setTimeout(function(){
-        if(status){status.style.color='#94a3b8';status.textContent='Siap scan berikutnya...';}
+        if(status){status.style.color='#9bb1a2';status.textContent='Siap scan berikutnya...';}
       },700);
     }
 
@@ -222,7 +222,7 @@
       var detail=document.getElementById('inlineNDetail');
       if(!notif)return;
       if(ev.data.type==='SCAN_SUCCESS'){
-        notif.style.background='#0f1d35';
+        notif.style.background='#0e301e';
         if(icon) icon.textContent='✔';
         if(nama) nama.textContent=ev.data.nama||'';
         if(detail) detail.textContent=(ev.data.kelas||'')+' • Berhasil ditambahkan';

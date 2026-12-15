@@ -1,17 +1,13 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <title>SIAKAD V2</title>
-  <link rel="icon" type="image/svg+xml" href="assets/img/logo.svg?v=4">
-  <link rel="alternate icon" type="image/png" href="assets/img/logo.png?v=4">
+  <title>EduInsight: Dashboard Deteksi Dini Risiko Kehadiran dan Penurunan Akademik Siswa Berbasis Data Terpadu</title>
+  <link rel="icon" type="image/png" href="assets/img/logo-eduinsight-nobg.png?v=1">
   <style>
-    .siakad-logo-box{width:38px;height:38px;display:flex;align-items:center;justify-content:center;background:transparent;color:#1b2a4a;transition:all .2s ease}
-    .siakad-logo-box svg{width:32px;height:32px}
-    html.dark .siakad-logo-box{background:transparent;color:#ffffff}
     /* Sidebar brand dark mode */
     html.dark #sidebarBrand h1 { color: #ffffff; }
   </style>
-  <meta name="theme-color" content="#1b2a4a" id="themeColorMeta">
+  <meta name="theme-color" content="#14532d" id="themeColorMeta">
 
   <!-- Preconnect: kurangi 1 round-trip DNS+TLS ke Google Fonts -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -21,34 +17,24 @@
        punya fallback 'sans-serif' di tailwind.config.js, jadi tidak ada FOUC
        yang mengganggu, hanya font-swap super singkat saat font tiba. -->
   <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap">
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" media="print" onload="this.media='all'">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" media="print" data-async-style="1">
   <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap"></noscript>
 
-  <!-- theme-init di-inline (bukan file terpisah) supaya tidak ada request
-       jaringan ekstra yang memblokir render, tapi tetap jalan SINKRON
-       sebelum <body> dirender agar tidak ada kedipan tema gelap/terang. -->
-  <script>
-    (function() {
-      try {
-        var saved = localStorage.getItem('siakad_theme');
-        var wantDark = saved ? saved === 'dark' : window.matchMedia('(prefers-color-scheme: dark)').matches;
-        if (wantDark) document.documentElement.classList.add('dark');
-      } catch (e) {}
-    })();
-  </script>
+  <!-- theme-init sinkron sebelum <body> dirender agar tidak ada kedipan tema gelap/terang. -->
+  <script src="assets/js/core/theme-init.js?v=2"></script>
   <!-- Tailwind sudah di-build jadi CSS statis lewat `npm run build:css` (lihat
        tailwind.config.js). Tidak ada lagi CDN JIT compiler yang jalan di
        browser, jadi tidak ada FOUC dan tidak ada script blocking di sini. -->
-  <link rel="stylesheet" href="assets/css/tailwind-build.css?v=15">
+  <link rel="stylesheet" href="assets/css/tailwind-build.css?v=29">
   <!-- html5-qrcode, qrcodejs, Chart.js+datalabels, XLSX, dan jsPDF SEKARANG
        dimuat sesuai kebutuhan (lazy) lewat assets/js/core/lazy-libs.js,
        bukan di setiap halaman. Lihat file itu untuk daftar lib & pemicunya. -->
-  <script src="assets/js/core/lazy-libs.js?v=15" defer></script>
+  <script src="assets/js/core/lazy-libs.js?v=17" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11" defer></script>
   <script src="assets/js/core/url-cleanup.js?v=15" defer></script>
 
   <!-- Font Awesome: load non-blocking, baru diterapkan setelah selesai -->
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" media="print" onload="this.media='all'">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" media="print" data-async-style="1">
   <noscript><link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css"></noscript>
 
   <!-- CSS aplikasi digabung jadi satu berkas minified (assets/css/app.min.css)
@@ -57,28 +43,11 @@
        dipertahankan persis di dalam berkas gabungan agar urutan cascade CSS
        tidak berubah. Sumber asli tiap berkas TETAP ADA untuk diedit; jalankan
        `npm run build:css:app` setelah mengubahnya. -->
-  <link rel="stylesheet" href="assets/css/app.min.css?v=45">
-  <link rel="stylesheet" href="assets/css/tabungan-mobile.css?v=1">
-  <link rel="stylesheet" href="assets/css/perizinan-mobile.css?v=2">
-  <link rel="stylesheet" href="assets/css/master-mobile-cards-v25.css?v=29">
+  <link rel="stylesheet" href="assets/css/app.min.css?v=80">
+  <link rel="stylesheet" href="assets/css/tabungan-mobile.css?v=3">
+  <link rel="stylesheet" href="assets/css/perizinan-mobile.css?v=12">
+  <link rel="stylesheet" href="assets/css/master-mobile-cards-v25.css?v=33">
 
-  <!-- session-init di-inline (bukan file terpisah) supaya tidak ada request
-       jaringan ekstra. WAJIB tetap sinkron & document.write, posisi tidak
-       boleh dipindah (mencegah flash login saat refresh). -->
-  <script>
-    (function() {
-      var serverLoggedIn = <?php echo !empty($isLoggedIn) ? 'true' : 'false'; ?>;
-      var roles = ['admin','guru','walikelas','kepsek','wakel','pencatat','bendahara','siswa','alumni'];
-      var valid = false;
-      try {
-        var s = localStorage.getItem('absensiAppSession');
-        if (s) { var d = JSON.parse(s); if (d && d.success===true && d.token && roles.indexOf(d.role)>-1) valid=true; }
-      } catch(e) {}
-      if (serverLoggedIn && valid) {
-        document.write('<style>#loginPage{display:none}#dashboardContainer{display:flex!important}</style>');
-      } else {
-        document.write('<style>#dashboardContainer{display:none}</style>');
-      }
-    })();
-  </script>
+  <!-- session-init sinkron untuk mencegah flash login saat refresh. -->
+  <script src="assets/js/core/session-init.js?v=<?php echo filemtime(__DIR__ . '/../../assets/js/core/session-init.js'); ?>" data-server-logged-in="<?php echo !empty($isLoggedIn) ? '1' : '0'; ?>"></script>
 </head>

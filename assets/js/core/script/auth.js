@@ -4,35 +4,26 @@
 // (core-api, state, table-state, navigation, auth, dashboard, ui-fixes, account-modal)
 // karena beberapa bagian saling bergantung dan file ini TIDAK dibungkus IIFE (scope global).
 
-function _setSiakadCookie(token) {
-    if (token) {
-        var secure = location.protocol === 'https:' ? '; Secure' : '';
-        document.cookie = "siakad_token=" + encodeURIComponent(token) + "; path=/; max-age=86400; SameSite=Lax" + secure;
-    }
-}
-function _clearSiakadCookie() {
-    var secure = location.protocol === 'https:' ? '; Secure' : '';
-    document.cookie = "siakad_token=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT; SameSite=Lax" + secure;
-}
-
 function checkSession() {
-        const VALID_ROLES = ['admin', 'guru', 'walikelas', 'kepsek', 'wakel', 'pencatat', 'bendahara', 'siswa', 'alumni'];
+        try { localStorage.removeItem('siakad_saved_creds'); localStorage.removeItem('siakad_token'); } catch (e) {}
+        const VALID_ROLES = ['admin', 'guru', 'walikelas', 'kepsek', 'wakel', 'sekretaris', 'inventaris', 'pencatat', 'bendahara', 'siswa', 'alumni'];
         let restored = false;
         const storedSession = localStorage.getItem('absensiAppSession');
         if (storedSession) {
             try {
                 const sessionData = JSON.parse(storedSession);
-                // Validate: must have success flag, a token, and a recognised role
+                // Validate: must have success flag and a recognised role (session token lives in HttpOnly cookie)
                 if (
                     sessionData &&
                     sessionData.success === true &&
-                    sessionData.token &&
                     typeof sessionData.role === 'string' &&
                     VALID_ROLES.includes(sessionData.role)
                 ) {
+                    if (sessionData.token) {
+                        delete sessionData.token;
+                        try { localStorage.setItem('absensiAppSession', JSON.stringify(sessionData)); } catch (e) {}
+                    }
                     currentUser = sessionData;
-                    localStorage.setItem('siakad_token', sessionData.token);
-                    _setSiakadCookie(sessionData.token);
 
                     var dc = document.getElementById('dashboardContainer');
                     if (!dc) {
@@ -48,8 +39,6 @@ function checkSession() {
                             // Sesi server sudah expired/dihapus! Cegah infinite reload loop.
                             sessionStorage.removeItem('siakad_auth_reloaded');
                             localStorage.removeItem('absensiAppSession');
-                            localStorage.removeItem('siakad_token');
-                            _clearSiakadCookie();
                             currentUser = null;
                             showLoginPage();
                             return false;
@@ -67,22 +56,21 @@ function checkSession() {
                 } else {
                     // Invalid or tampered session wipe everything
                     localStorage.removeItem('absensiAppSession');
-                    localStorage.removeItem('siakad_token');
-                    _clearSiakadCookie();
                 }
             } catch(e) {
                 localStorage.removeItem('absensiAppSession');
-                localStorage.removeItem('siakad_token');
-                _clearSiakadCookie();
             }
         }
         // Jika tidak ada session tersimpan, pastikan halaman login tampil
         if (!restored) {
-            _clearSiakadCookie();
             sessionStorage.removeItem('siakad_auth_reloaded');
             var dc2 = document.getElementById('dashboardContainer');
             if (dc2) {
-                window.location.reload();
+                // Server masih memiliki cookie sesi, sedangkan localStorage kosong:
+                // bersihkan cookie via logout agar tidak terjadi infinite reload loop.
+                fetch('api.php?action=logout', { method: 'POST', credentials: 'same-origin' })
+                    .catch(function() {})
+                    .finally(function() { window.location.reload(); });
                 return false;
             }
             showLoginPage();
@@ -106,32 +94,20 @@ function checkSession() {
             .withFailureHandler(onLoginFailure)
             .login(identifier, password, identifier);
     }
-    function saveLoginCreds(identifier, password) {
-        try {
-            if (!identifier || !password) return;
-            var key = 'siakad_saved_creds';
-            var creds = JSON.parse(localStorage.getItem(key) || '{}');
-            creds[String(identifier).toLowerCase()] = { u: identifier, p: btoa(unescape(encodeURIComponent(password))) };
-            localStorage.setItem(key, JSON.stringify(creds));
-        } catch (e) {}
-    }
     function onLoginSuccess(result) {
-        const VALID_ROLES = ['admin', 'guru', 'walikelas', 'kepsek', 'wakel', 'pencatat', 'bendahara', 'siswa', 'alumni'];
+        const VALID_ROLES = ['admin', 'guru', 'walikelas', 'kepsek', 'wakel', 'sekretaris', 'inventaris', 'pencatat', 'bendahara', 'siswa', 'alumni'];
         hideLoading();
         if (
             result &&
             result.success === true &&
-            result.token &&
             typeof result.role === 'string' &&
             VALID_ROLES.includes(result.role)
         ) {
+            if (result.token) delete result.token;
             currentUser = result;
             localStorage.setItem('absensiAppSession', JSON.stringify(result));
-            localStorage.setItem('siakad_token', result.token);
-            _setSiakadCookie(result.token);
+            try { localStorage.removeItem('siakad_token'); } catch (e) {}
             var _id = document.getElementById('username')?.value?.trim() || result.username || '';
-            var _pw = document.getElementById('password')?.value || '';
-            if (_id && _pw) saveLoginCreds(_id, _pw);
             if (typeof window._saveLoginHistory === 'function') {
                 window._saveLoginHistory(_id);
             }
@@ -188,15 +164,26 @@ function checkSession() {
     // ===== GOOGLE IDENTITY SERVICES (Cross-Browser & ITP/FedCM Compatible) =====
     let _gsiInitialized = false;
 
+    function _getGoogleClientId() {
+        if (window._googleClientId) return window._googleClientId;
+        var gsiEl = document.getElementById('gsiClientScript');
+        if (gsiEl && gsiEl.dataset && gsiEl.dataset.googleClientId) {
+            window._googleClientId = gsiEl.dataset.googleClientId;
+            return window._googleClientId;
+        }
+        return '';
+    }
+
     function initGoogleAuth() {
-        if (!window._googleClientId) return;
+        var clientId = _getGoogleClientId();
+        if (!clientId) return;
         if (typeof google === 'undefined' || !google.accounts || !google.accounts.id) {
             return;
         }
         try {
             if (!_gsiInitialized) {
                 google.accounts.id.initialize({
-                    client_id: window._googleClientId,
+                    client_id: clientId,
                     callback: handleGoogleCredential,
                     ux_mode: 'popup',
                     auto_select: false,
@@ -231,30 +218,22 @@ function checkSession() {
         }
     }
 
-    // Auto-retry inisialisasi tombol jika library Google dimuat secara asynchronous
-    (function startGoogleAuthPolling() {
-        let attempts = 0;
-        const interval = setInterval(function() {
-            attempts++;
-            if (typeof google !== 'undefined' && google.accounts && google.accounts.id) {
-                initGoogleAuth();
-                clearInterval(interval);
-            } else if (attempts > 25) {
-                clearInterval(interval);
-            }
-        }, 200);
-    })();
-
     if (document.readyState === 'loading') {
-        document.addEventListener('DOMContentLoaded', initGoogleAuth);
+        document.addEventListener('DOMContentLoaded', function() {
+            var gsiEl = document.getElementById('gsiClientScript');
+            if (gsiEl) gsiEl.addEventListener('load', initGoogleAuth);
+            initGoogleAuth();
+        });
     } else {
+        var gsiEl = document.getElementById('gsiClientScript');
+        if (gsiEl) gsiEl.addEventListener('load', initGoogleAuth);
         initGoogleAuth();
     }
     window.addEventListener('load', initGoogleAuth);
 
 
     function handleGoogleLogin() {
-        if (!window._googleClientId) {
+        if (!_getGoogleClientId()) {
             showLoginError('Google Login belum dikonfigurasi (Client ID kosong). Hubungi administrator.');
             return;
         }
@@ -300,16 +279,17 @@ function checkSession() {
             const res = await fetch('api.php?action=loginGoogle', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
+                credentials: 'same-origin',
                 body: JSON.stringify({ idToken: idToken })
             });
             const result = await res.json();
             hideLoading();
-            const VALID_ROLES = ['admin', 'guru', 'walikelas', 'kepsek', 'wakel', 'pencatat', 'bendahara', 'siswa', 'alumni'];
-            if (result && result.success && result.token && VALID_ROLES.includes(result.role)) {
+            const VALID_ROLES = ['admin', 'guru', 'walikelas', 'kepsek', 'wakel', 'sekretaris', 'inventaris', 'pencatat', 'bendahara', 'siswa', 'alumni'];
+            if (result && result.success && VALID_ROLES.includes(result.role)) {
+                if (result.token) delete result.token;
                 currentUser = result;
                 localStorage.setItem('absensiAppSession', JSON.stringify(result));
-                localStorage.setItem('siakad_token', result.token);
-                _setSiakadCookie(result.token);
+                try { localStorage.removeItem('siakad_token'); } catch (e) {}
                 if (typeof window._saveLoginHistory === 'function') {
                     window._saveLoginHistory(document.getElementById('username')?.value?.trim() || result.username || '');
                 }
@@ -442,11 +422,11 @@ function checkSession() {
         const levels = [
             { color: '#ef4444', text: 'Lemah', c: 'text-red-500' },
             { color: '#f59e0b', text: 'Cukup', c: 'text-amber-500' },
-            { color: '#3b82f6', text: 'Kuat', c: 'text-blue-500' },
+            { color: '#21804a', text: 'Kuat', c: 'text-blue-500' },
             { color: '#10b981', text: 'Sangat kuat', c: 'text-emerald-600' }
         ];
         for (let i = 0; i < bars.length; i++) {
-            bars[i].style.background = i < score ? levels[score - 1].color : '#e5e7eb';
+            bars[i].style.background = i < score ? levels[score - 1].color : '#e6eae7';
         }
         if (v.length === 0) {
             label.textContent = 'Kekuatan password';
@@ -506,38 +486,35 @@ function checkSession() {
             confirmButtonText: 'Ya, Logout',
             cancelButtonText: 'Tidak',
             confirmButtonColor: '#dc2626',
-            cancelButtonColor: '#3d5478',
+            cancelButtonColor: '#496c54',
             reverseButtons: true
         }).then(res => {
             if (!res.isConfirmed) return;
             doLogout();
         });
     }
-    function doLogout() {
-        // Kirim token ke server untuk dihapus dari DB (cegah session replay attack)
-        try {
-            const token = localStorage.getItem('siakad_token') || '';
-            if (token) {
-                // Fire-and-forget  jangan tunggu response agar UI responsif
-                fetch('api.php?action=logout', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ action: 'logout', token: token }),
-                    keepalive: true  // Pastikan request selesai meski halaman berpindah
-                }).catch(() => {});
-            }
-        } catch(e) {}
-
+    async function doLogout() {
         // Bersihkan state & storage DULU sebelum manipulasi DOM
         try { stopAndBack(false); } catch(e) {}
         try { if (typeof _notifBadgeTimer !== 'undefined' && _notifBadgeTimer) { clearInterval(_notifBadgeTimer); _notifBadgeTimer = null; } } catch(e) {}
-        _clearSiakadCookie();
         try { localStorage.removeItem('absensiAppSession'); } catch(e) {}
         try { localStorage.removeItem('siakad_token'); } catch(e) {}
         try { localStorage.removeItem(LAST_MENU_KEY); } catch(e) {}
         try { localStorage.removeItem('siakadSidebarScroll'); } catch(e) {}
         currentUser = null;
         try { appCache = { siswa: null, guru: null }; } catch(e) {}
+
+        // Hapus sesi di server & HttpOnly cookie sebelum reload agar tidak race dengan index.php
+        try {
+            const logoutReq = fetch('api.php?action=logout', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ action: 'logout' }),
+                credentials: 'same-origin',
+                keepalive: true
+            }).catch(() => {});
+            await Promise.race([logoutReq, new Promise(resolve => setTimeout(resolve, 800))]);
+        } catch(e) {}
 
         window.location.reload();
     }

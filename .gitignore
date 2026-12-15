@@ -19,3 +19,4 @@ includes/.migrated
 .DS_Store
 Thumbs.db
 *.sql.bak
+siakad_db_infinityfree.sql

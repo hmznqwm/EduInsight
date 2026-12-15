@@ -57,14 +57,14 @@ const siakadRun = new Proxy({}, {
 function _siakadChartColors() {
     var isDark = document.documentElement.classList.contains('dark');
     return {
-        tick: isDark ? '#aab6c9' : '#374151',
-        tickSoft: isDark ? '#9aa7bd' : '#94a3b8',
-        grid: isDark ? '#2b3549' : '#e5e7eb',
-        gridSoft: isDark ? 'rgba(255,255,255,.08)' : 'rgba(148,163,184,.12)',
-        gridFaint: isDark ? '#232c40' : '#F3F4F6',
-        datalabel: isDark ? '#dbe2ee' : '#666',
-        datalabelSoft: isDark ? '#cbd4e3' : '#4B5563',
-        doughnutBorder: isDark ? '#1a2233' : '#ffffff'
+        tick: isDark ? '#c4c4c4' : '#404040',
+        tickSoft: isDark ? '#ababab' : '#666666',
+        grid: isDark ? '#314337' : '#e6eae7',
+        gridSoft: isDark ? 'rgba(255,255,255,.08)' : 'rgba(155,177,162,.12)',
+        gridFaint: isDark ? '#293a2e' : '#f4f5f4',
+        datalabel: isDark ? '#ededed' : '#666',
+        datalabelSoft: isDark ? '#d4d4d4' : '#525252',
+        doughnutBorder: isDark ? '#1b2920' : '#ffffff'
     };
 }
 function _siakadApplyThemeIcon() {
@@ -74,14 +74,14 @@ function _siakadApplyThemeIcon() {
     if (moon) moon.classList.toggle('hidden', isDark);
     if (sun)  sun.classList.toggle('hidden', !isDark);
     var meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.setAttribute('content', isDark ? '#0f1420' : '#1b2a4a');
+    if (meta) meta.setAttribute('content', isDark ? '#111a15' : '#14532d');
     // Samakan warna teks/garis Chart.js dengan tema agar tidak "hilang" atau tabrakan.
     // Beberapa chart di dashboard memakai warna hardcode (bukan Chart.defaults), jadi
     // warna itu harus di-set ulang satu-satu di sini agar berubah SAAT ITU JUGA,
     // tanpa harus refresh atau pindah menu dulu.
     if (typeof Chart !== 'undefined') {
-        Chart.defaults.color = isDark ? '#aab6c9' : '#374151';
-        Chart.defaults.borderColor = isDark ? '#2b3549' : '#e5e7eb';
+        Chart.defaults.color = isDark ? '#c4c4c4' : '#404040';
+        Chart.defaults.borderColor = isDark ? '#314337' : '#e6eae7';
         var c = _siakadChartColors();
         try {
             if (typeof adminChartInstance !== 'undefined' && adminChartInstance) {
@@ -140,12 +140,36 @@ function showLoginPage() {
   });
 
   var lp = document.getElementById('loginPage');
+  var ps = document.getElementById('publicShowcase');
   var dc = document.getElementById('dashboardContainer');
   // Hapus semua inline style dulu agar tidak konflik dengan Tailwind/CSS stylesheet
   if (dc) { dc.removeAttribute('style'); dc.classList.add('hidden'); }
-  if (lp) { lp.removeAttribute('style'); lp.classList.remove('hidden'); }
+  if (ps && !window._forceShowLoginForm) {
+    ps.classList.remove('hidden');
+    if (lp) { lp.removeAttribute('style'); lp.classList.add('hidden'); }
+  } else {
+    if (ps) ps.classList.add('hidden');
+    if (lp) { lp.removeAttribute('style'); lp.classList.remove('hidden'); }
+  }
   try { window.scrollTo(0, 0); } catch(e) {}
 }
+window.openLoginForm = function() {
+  window._forceShowLoginForm = true;
+  var ps = document.getElementById('publicShowcase');
+  var lp = document.getElementById('loginPage');
+  if (ps) ps.classList.add('hidden');
+  if (lp) { lp.removeAttribute('style'); lp.classList.remove('hidden'); }
+  try { window.scrollTo(0, 0); } catch(e) {}
+};
+window.backToPublicShowcase = function() {
+  window._forceShowLoginForm = false;
+  var ps = document.getElementById('publicShowcase');
+  var lp = document.getElementById('loginPage');
+  if (lp) { lp.removeAttribute('style'); lp.classList.add('hidden'); }
+  if (ps) ps.classList.remove('hidden');
+  if (typeof loadPublicAnalytics === 'function') loadPublicAnalytics();
+  try { window.scrollTo(0, 0); } catch(e) {}
+};
 function showDashboardPage() {
   // Hapus tag style dinamis dari document.write yang memblokir perubahan tampilan
   var dynamicStyles = document.querySelectorAll('style');
@@ -197,12 +221,12 @@ async function executeApiCall(action, args, onSuccess, onFailure) {
     const payload = { 
       action: action, 
       args: args, 
-      token: localStorage.getItem('siakad_token') || '', 
       ...mapArgsToAction(action, args) 
     };
     const fetchOpts = {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
+      credentials: 'same-origin',
       body: JSON.stringify(payload)
     };
     let response = await fetch('api.php?action=' + action, fetchOpts);
@@ -220,7 +244,6 @@ async function executeApiCall(action, args, onSuccess, onFailure) {
       try {
         localStorage.removeItem('absensiAppSession');
         localStorage.removeItem('siakad_token');
-        document.cookie = "siakad_token=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT; SameSite=Lax";
       } catch(e) {}
       if (typeof currentUser !== 'undefined') { try { currentUser = null; } catch(e) {} }
       window.location.reload();
@@ -240,7 +263,8 @@ async function executeApiCall(action, args, onSuccess, onFailure) {
         }
       }
     } else {
-      if (onFailure) onFailure(new Error(res.message || 'Error occurred'));
+      if (action === 'scanUniversal' && onSuccess) onSuccess(res);
+      else if (onFailure) onFailure(new Error(res.message || 'Error occurred'));
       else if (onSuccess) onSuccess(res);
     }
   } catch (err) {
@@ -264,6 +288,8 @@ function mapArgsToAction(action, args) {
       return { nisn: args[0] };
     case 'updateFotoSiswa':
       return { nisn: args[0], foto: args[1] };
+    case 'updateFotoPegawai':
+      return { token: args[0], foto: args[1] };
     case 'addSiswa':
       return { token: args[0], siswaData: args[1] };
     case 'updateSiswa':
@@ -287,7 +313,9 @@ function mapArgsToAction(action, args) {
     case 'scanAbsensi':
       return { nisn: args[0], tanggal: args[1] };
     case 'scanAbsensiGuru':
-      return { nip: args[0], tanggal: args[1] };
+      return { nip: args[0], lat: args[1] ?? null, lng: args[2] ?? null };
+    case 'scanUniversal':
+      return { kode: args[0], tanggal: args[1], lat: args[2] ?? null, lng: args[3] ?? null };
     case 'getAbsensiToday':
     case 'getAbsensiList':
       return { tanggal: args[0], kelas: args[1] };
@@ -325,7 +353,7 @@ function mapArgsToAction(action, args) {
       return { id: args[0], tanggal: args[0] };
     case 'ajukanIzinSiswa':
       if (typeof args[0] === 'object' && args[0] !== null) {
-        return { token: localStorage.getItem('siakad_token') || '', izinData: args[0], ...args[0] };
+        return { izinData: args[0], ...args[0] };
       }
       return { token: args[0], tanggal: args[1], jenis: args[2], keterangan: args[3], alasan: args[3], mapel: args[4], mataPelajaran: args[4] };
     case 'getPerizinanSiswaList':
@@ -361,7 +389,7 @@ function mapArgsToAction(action, args) {
       return { token: args[0], nisn: args[1], tanggal: args[2], mapel: args[3] };
     case 'ajukanIzinGuru':
       if (typeof args[0] === 'object' && args[0] !== null) {
-        return { token: localStorage.getItem('siakad_token') || '', izinData: args[0], ...args[0] };
+        return { izinData: args[0], ...args[0] };
       }
       return { token: args[0], jenis: args[1], keterangan: args[2], tanggal: args[3], tanggalIzin: args[3] };
     case 'getPerizinanList':
@@ -514,6 +542,40 @@ function excelSerialToDate(v) {
   return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
 }
 
+async function prepareSpreadsheetExport() {
+  try {
+    await ensureLib('xlsx');
+    if (typeof XLSX !== 'undefined') return true;
+  } catch (error) {
+    console.warn('Fitur Excel gagal dimuat:', error.message);
+  }
+  showAlert('error', 'Gagal memuat fitur Excel. Coba lagi.');
+  return false;
+}
+
+async function readSpreadsheetImport(input, processRows, options = {}) {
+  const file = input.files[0];
+  if (!file) return;
+  showLoading();
+  try {
+    await ensureLib('xlsx');
+    const buffer = new Uint8Array(await file.arrayBuffer());
+    const workbook = XLSX.read(buffer, {
+      type: 'array',
+      ...options,
+      // CSV contains text. Preserve leading zeros and identifiers longer than 15 digits.
+      raw: true,
+    });
+    const worksheet = workbook.Sheets[workbook.SheetNames[0]];
+    const rows = worksheet ? XLSX.utils.sheet_to_json(worksheet, { defval: '' }) : [];
+    processRows(rows);
+  } catch (error) {
+    hideLoading();
+    input.value = '';
+    showAlert('error', 'Gagal membaca file CSV atau Excel: ' + error.message);
+  }
+}
+
 // Ambil nilai kolom dengan normalisasi
 function importField(row, keys, isDate) {
   for (const k of keys) {
@@ -530,4 +592,43 @@ function importField(row, keys, isDate) {
   return '';
 }
 
-    
+// Kompresi otomatis foto kartu ke rasio 3x4 (300x400) agar ringan (<= ~45KB)
+window.compressFotoKartu = function(file, onReady, onError) {
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = function(e) {
+    const img = new Image();
+    img.onload = function() {
+      const targetW = 300, targetH = 400;
+      const scale = Math.max(targetW / img.width, targetH / img.height);
+      const sw = targetW / scale, sh = targetH / scale;
+      const canvas = document.createElement('canvas');
+      canvas.width = targetW;
+      canvas.height = targetH;
+      const ctx = canvas.getContext('2d');
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, targetW, targetH);
+      ctx.drawImage(img, (img.width - sw) / 2, (img.height - sh) / 2, sw, sh, 0, 0, targetW, targetH);
+
+      const maxChars = 60 * 1024; // ~45 KB file JPEG
+      const qualities = [0.78, 0.68, 0.58, 0.48];
+      let out = canvas.toDataURL('image/jpeg', qualities[0]);
+      for (let i = 1; i < qualities.length && out.length > maxChars; i++) {
+        out = canvas.toDataURL('image/jpeg', qualities[i]);
+      }
+      if (typeof onReady === 'function') onReady(out);
+    };
+    img.onerror = function() {
+      if (typeof onError === 'function') onError('File gambar tidak valid');
+    };
+    img.src = e.target.result;
+  };
+  reader.onerror = function() {
+    if (typeof onError === 'function') onError('Gagal membaca file gambar');
+  };
+  reader.readAsDataURL(file);
+};
+
+

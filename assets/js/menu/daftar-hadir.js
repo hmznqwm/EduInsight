@@ -36,23 +36,24 @@ function loadDaftarHadirGuru() {
     dhStopPopup();
     setActiveMenu('Daftar Hadir');
     showView('view-daftar-hadir-guru');
-    dhModeFilter = 'siswa';
     dhGuruList = [];
-    dhGuruLockedMap = {};
-    dhGuruSavingMap = {};
-    setTimeout(_dhRenderModeFilter, 60);
-    const today = (typeof siakadTodayStr === 'function') ? siakadTodayStr() : new Date().toISOString().split('T')[0];
-    const dhTglEl = document.getElementById('dhTanggal');
-    dhTglEl.value = today;
-    // Tanggal paten: selalu hari ini (realtime), tidak bisa diubah.
-    // Ditampilkan lewat #dhTanggalDisplay dengan format singkat sendiri (bukan
-    // <input type="date"> native) supaya tidak meluber di HP yang format
-    // tanggal bawaan OS-nya panjang (mis. "Minggu, 30 Agustus 2026").
-    const dhTglDisplayEl = document.getElementById('dhTanggalDisplay');
-    if (dhTglDisplayEl) {
-        dhTglDisplayEl.textContent = (typeof _fmtTglSingkat === 'function') ? _fmtTglSingkat(today) : today;
+    const notif = document.getElementById('dhScanNotif');
+    if (notif) notif.classList.add('hidden');
+    const inp = document.getElementById('dhManualNisn');
+    const studentOnly = ['guru', 'walikelas'].includes(currentUser?.role);
+    if (inp) {
+        inp.value = '';
+        inp.placeholder = studentOnly ? 'Ketik NISN siswa…' : 'Ketik NISN / NIP...';
     }
+    document.getElementById('dhScanCardTitle').textContent = studentOnly ? 'Scan QR Siswa' : 'Scan QR Absensi';
+    document.getElementById('dhScanCardSub').textContent = studentOnly
+        ? 'Absensi siswa tersimpan otomatis setelah dipindai'
+        : 'Absensi siswa dan guru tersimpan otomatis setelah dipindai';
+    dhRenderRecentScans();
+    dhRefreshGpsConfig();
+    setTimeout(dhStartInlineCamera, 100);
     const sel = document.getElementById('dhKelasSelect');
+    if (!sel) return;
     sel.innerHTML = '<option value="">-- Pilih Kelas --</option>';
     if (currentUser && (currentUser.role === 'admin' || currentUser.role === 'kepsek' || currentUser.role === 'wakel')) {
         sel.innerHTML = '<option value="">Memuat kelas...</option>';
@@ -61,7 +62,7 @@ function loadDaftarHadirGuru() {
             .withSuccessHandler(result => {
                 sel.disabled = false;
                 sel.innerHTML = '<option value="">-- Pilih Kelas --</option>' +
-                    '<option value= - EMUA">Semua Kelas</option>';
+                    '<option value="SEMUA">Semua Kelas</option>';
                 const kelasList = (result && result.success && result.data) ? result.data : [];
                 kelasList.forEach(k => {
                     const opt = document.createElement('option');
@@ -87,7 +88,7 @@ function loadDaftarHadirGuru() {
                 });
                 if (kelasList.length === 1) {
                     sel.value = kelasList[0];
-                    dhRefreshMapelDropdown(kelasList[0], today, function() {
+                    dhRefreshMapelDropdown(kelasList[0], siakadTodayStr(), function() {
                         onDhKelasChange();
                     });
                 }
@@ -248,9 +249,9 @@ function dhRenderStudentTable() {
         return;
     }
     const statusConfig = {
-        hadir: { label: 'Hadir', bg: 'bg-green-400', ring: 'ring-blue-300', text: 'text-[#152238]', rowBg: 'bg-[#e8ecf4]' },
+        hadir: { label: 'Hadir', bg: 'bg-green-400', ring: 'ring-blue-300', text: 'text-[#313131]', rowBg: 'bg-[#e8f1e9]' },
         sakit: { label: 'Sakit', bg: 'bg-yellow-400',  ring: 'ring-yellow-200',  text: 'text-yellow-700',  rowBg: 'bg-yellow-50'  },
-        izin:  { label: 'Izin',  bg: 'bg-blue-400',    ring: 'ring-blue-200',    text: 'text-[#152238]',    rowBg: 'bg-[#e8ecf4]'    },
+        izin:  { label: 'Izin',  bg: 'bg-blue-400',    ring: 'ring-blue-200',    text: 'text-[#313131]',    rowBg: 'bg-[#e8f1e9]'    },
         alpa:  { label: 'Alpa',  bg: 'bg-red-400',     ring: 'ring-red-200',     text: 'text-red-700',     rowBg: 'bg-red-50'     },
     };
     tbody.innerHTML = dhStudents.map((s, i) => {
@@ -274,14 +275,14 @@ function dhRenderStudentTable() {
               </div>
               <div>
                 <div class="font-semibold text-sm text-gray-800">${s.nama}</div>
-                <div class="text-[10px] text-gray-400 font-mono">${s.nisn}${isSemua ? ` <span class="ml-1 bg-[#d0d8e8] text-[#1b2a4a] px-1.5 py-0.5 rounded font-bold">${s.kelas}</span>` : ''}</div>
+                <div class="text-[10px] text-gray-400 font-mono">${s.nisn}${isSemua ? ` <span class="ml-1 bg-[#d4e4d7] text-[#434343] px-1.5 py-0.5 rounded font-bold">${s.kelas}</span>` : ''}</div>
               </div>
             </div>
           </td>
           <td class="px-3 py-3">
             ${saving
               ? `<div class="flex flex-col items-center justify-center">
-                   <span class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-[10px] font-bold bg-[#e8ecf4] text-[#152238] border border-blue-200 animate-pulse">
+                   <span class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-[10px] font-bold bg-[#e8f1e9] text-[#313131] border border-blue-200 animate-pulse">
                      <i class="fas fa-circle-notch fa-spin text-[8px]"></i> Menyimpan
                    </span>
                  </div>`
@@ -289,13 +290,15 @@ function dhRenderStudentTable() {
               ? (() => {
                    const lockedData = dhLockedMap[s.nisn];
                    const jamTxt = (lockedData && typeof lockedData === 'object' && lockedData.jamDatang) ? lockedData.jamDatang : '';
+                   const jamPulang = lockedData?.jamPulang;
                    const statusLabel = cfg ? cfg.label : (typeof lockedData === 'string' ? lockedData : (lockedData && lockedData.status ? lockedData.status : '?'));
                    const bgClass = cfg ? cfg.bg + ' text-white shadow-sm' : 'bg-gray-200 text-gray-500';
                    return `<div class="flex flex-col items-center justify-center gap-0.5">
                      <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold ${bgClass}">
                        <i class="fas fa-lock text-[8px]"></i> ${statusLabel}
                      </span>
-                     ${jamTxt ? `<span class="text-[9px] text-gray-400 font-medium"><i class="fas fa-clock"></i> ${jamTxt}</span>` : ''}
+                     ${jamTxt ? `<span class="text-[9px] text-gray-400 font-medium">Masuk ${jamTxt}</span>` : ''}
+                     ${jamPulang ? `<span class="text-[9px] text-gray-400 font-medium">Pulang ${jamPulang}</span>` : ''}
                    </div>`;
                  })()
               : `<div class="grid grid-cols-2 sm:flex sm:flex-row gap-1 justify-center max-w-[160px] sm:max-w-none mx-auto">
@@ -323,7 +326,7 @@ function dhSetStatus(nisn, status) {
     const mapelDipilih = document.getElementById('dhMapelSelect')?.value || '';
     if (!kelasDropdown || !tanggal) { showAlert('error', 'Pilih kelas dan tanggal terlebih dahulu.'); return; }
     if (!mapelDipilih) {
-        Swal.fire({ icon: 'warning', title: 'Mata Pelajaran Belum Dipilih', text: 'Pilih mata pelajaran terlebih dahulu sebelum mencatat absensi. Absensi disimpan per mapel.', confirmButtonColor: '#2563eb' });
+        Swal.fire({ icon: 'warning', title: 'Mata Pelajaran Belum Dipilih', text: 'Pilih mata pelajaran terlebih dahulu sebelum mencatat absensi. Absensi disimpan per mapel.', confirmButtonColor: '#176b3a' });
         document.getElementById('dhMapelSelect')?.focus();
         return;
     }
@@ -360,7 +363,7 @@ function dhTandaiSemua() {
     const mapelDipilih = document.getElementById('dhMapelSelect')?.value || '';
     if (!kelasDropdown || !tanggal) { showAlert('error', 'Pilih kelas dan tanggal terlebih dahulu.'); return; }
     if (!mapelDipilih) {
-        Swal.fire({ icon: 'warning', title: 'Mata Pelajaran Belum Dipilih', text: 'Pilih mata pelajaran terlebih dahulu. Absensi disimpan per mapel.', confirmButtonColor: '#2563eb' });
+        Swal.fire({ icon: 'warning', title: 'Mata Pelajaran Belum Dipilih', text: 'Pilih mata pelajaran terlebih dahulu. Absensi disimpan per mapel.', confirmButtonColor: '#176b3a' });
         document.getElementById('dhMapelSelect')?.focus();
         return;
     }
@@ -371,8 +374,8 @@ function dhTandaiSemua() {
         text: 'Siswa yang belum tercatat pada tanggal ini akan langsung ditandai Hadir dan tersimpan permanen.',
         icon: 'question',
         showCancelButton: true,
-        confirmButtonColor: '#4f46e5',
-        cancelButtonColor: '#3d5478',
+        confirmButtonColor: '#46bb6b',
+        cancelButtonColor: '#496c54',
         confirmButtonText: 'Ya, Tandai Semua',
         cancelButtonText: 'Batal'
     }).then(res => {
@@ -482,6 +485,7 @@ function dhSetModeFilter(mode) {
 
     // Render tabel sesuai mode yang dipilih
     if (mode === 'guru') {
+        dhGuruList = [];
         dhRenderGuruTable();
     } else {
         // Balik ke tab Siswa: muat ulang data siswa terbaru (kelas+mapel yang
@@ -535,12 +539,16 @@ function dhRenderGuruTable() {
                 .getAbsensiGuruList(tanggal);
         })
     ]).then(([guruList, absensiList]) => {
+        if ((document.getElementById('dhTanggal')?.value || siakadTodayStr()) !== tanggal) return;
         dhGuruLockedMap = {};
         if (Array.isArray(absensiList)) {
             absensiList.forEach(a => {
                 const cleanNip = String(a.nip || '').replace(/[^a-zA-Z0-9]/g, '').trim();
                 if (cleanNip) {
-                    dhGuruLockedMap[cleanNip] = { jam: a.jamMasuk ? a.jamMasuk.slice(0, 5) : '' };
+                    const previous = dhGuruLockedMap[cleanNip];
+                    const pulang = a.jamPulang?.slice(0, 5) || '';
+                    if (previous && (previous.pulang || !pulang)) return;
+                    dhGuruLockedMap[cleanNip] = { jam: a.jamMasuk?.slice(0, 5) || '', pulang, status: a.status || 'Hadir' };
                 }
             });
         }
@@ -565,9 +573,11 @@ function _dhRenderGuruRows() {
         const nip = String(g.nip || '').replace(/[^a-zA-Z0-9]/g, '').trim();
         const saving = !!dhGuruSavingMap[nip];
         const locked = !!dhGuruLockedMap[nip];
-        const jamTxt = dhGuruLockedMap[nip]?.jam || '';
+        const record = dhGuruLockedMap[nip];
+        const guruStatus = { Hadir: 'Hadir', Izin: 'Izin', Sakit: 'Sakit', Alfa: 'Alpa', Alpa: 'Alpa' }[record?.status] || 'Tercatat';
+        const statusColor = guruStatus === 'Hadir' ? 'bg-green-500 text-white' : 'bg-gray-100 text-gray-700';
         return `
-        <tr id="dh-guru-row-${nip}" class="${locked ? 'bg-[#e8ecf4] opacity-70' : ''} border-b border-gray-50 transition-colors duration-300">
+        <tr id="dh-guru-row-${nip}" class="${locked ? 'bg-[#e8f1e9] opacity-70' : ''} border-b border-gray-50 transition-colors duration-300">
           <td class="px-3 py-3 text-center text-xs text-gray-400">${i + 1}</td>
           <td class="px-4 py-3">
             <div class="flex items-center gap-2">
@@ -576,20 +586,21 @@ function _dhRenderGuruRows() {
               </div>
               <div>
                 <div class="font-semibold text-sm text-gray-800">${g.nama || '-'}</div>
-                <div class="text-[10px] text-gray-400 font-mono">${g.nip || '-'} ${g.jabatan ? `<span class="ml-1 bg-[#d0d8e8] text-[#1b2a4a] px-1.5 py-0.5 rounded font-bold">${g.jabatan}</span>` : ''}</div>
+                <div class="text-[10px] text-gray-400 font-mono">${g.nip || '-'} ${g.jabatan ? `<span class="ml-1 bg-[#d4e4d7] text-[#434343] px-1.5 py-0.5 rounded font-bold">${g.jabatan}</span>` : ''}</div>
               </div>
             </div>
           </td>
           <td class="px-3 py-3">
             ${saving
-              ? `<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[10px] font-bold bg-[#d0d8e8] text-[#1b2a4a]"><i class="fas fa-circle-notch fa-spin text-[8px]"></i> Menyimpan...</span>`
+              ? `<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[10px] font-bold bg-[#d4e4d7] text-[#434343]"><i class="fas fa-circle-notch fa-spin text-[8px]"></i> Menyimpan...</span>`
               : locked
               ? `<div class="flex flex-col items-center gap-1">
-                   <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[10px] font-bold bg-green-500 text-white"><i class="fas fa-lock text-[8px]"></i> Hadir</span>
-                   <span class="text-[9px] text-gray-400">${jamTxt ? '<i class="fas fa-clock"></i> ' + jamTxt : 'Sudah tercatat'}</span>
+                   <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[10px] font-bold ${statusColor}"><i class="fas fa-lock text-[8px]"></i> ${guruStatus}</span>
+                   ${record.jam ? `<span class="text-[9px] text-gray-400">Masuk ${record.jam}</span>` : ''}
+                   ${record.pulang ? `<span class="text-[9px] text-gray-400">Pulang ${record.pulang}</span>` : ''}
                  </div>`
               : `<button onclick="dhCatatGuruHadir('${nip}', '${(g.nama || '').replace(/'/g, "\\'")}')"
-                   class="px-3 py-1.5 rounded-lg text-[11px] font-bold bg-[#d0d8e8] text-[#152238] hover:bg-green-500 hover:text-white border border-blue-200 transition">
+                   class="px-3 py-1.5 rounded-lg text-[11px] font-bold bg-[#d4e4d7] text-[#313131] hover:bg-green-500 hover:text-white border border-blue-200 transition">
                    <i class="fas fa-user-check mr-1"></i> Catat Hadir
                  </button>`
             }
@@ -620,8 +631,8 @@ function dhCatatGuruHadir(nip, namaGuru) {
         .withSuccessHandler(res => {
             delete dhGuruSavingMap[nip];
             if (res && res.success) {
-                const jam = new Date().toTimeString().slice(0, 5);
-                dhGuruLockedMap[nip] = { jam };
+                dhRenderGuruTable();
+                return;
             }
             _dhRenderGuruRows();
         })
@@ -646,25 +657,186 @@ function _dhRenderModeFilter() {
         <select id="dhModeFilterSelect"
             onchange="dhSetModeFilter(this.value)"
             ${isGuru ? 'disabled title="Guru hanya dapat mengakses Absensi Siswa"' : ''}
-            class="w-full bg-gray-50 border border-gray-200 text-gray-800 text-xs font-bold rounded-xl px-3.5 py-2.5 focus:ring-2 focus:ring-[#a0b0cc] outline-none transition cursor-pointer disabled:bg-gray-100 disabled:text-gray-400 disabled:cursor-not-allowed">
+            class="w-full bg-gray-50 border border-gray-200 text-gray-800 text-xs font-bold rounded-xl px-3.5 py-2.5 focus:ring-2 focus:ring-[#a9c3b1] outline-none transition cursor-pointer disabled:bg-gray-100 disabled:text-gray-400 disabled:cursor-not-allowed">
             <option value="siswa">Absensi Siswa</option>
             ${isGuru ? '' : '<option value="guru">Absensi Guru</option>'}
         </select>
     `;
 }
-function dhOpenCameraPopup() {
-    const kelas = document.getElementById('dhKelasSelect')?.value;
-    if (!kelas && dhModeFilter === 'siswa') {
-        showAlert('error', 'Pilih kelas terlebih dahulu sebelum membuka kamera.');
+var dhCamFacingMode = 'environment';
+var dhInlineScanTimer = null;
+var dhInlineZxReader = null;
+var dhInlineCooldown = {};
+var dhRecentScans = [];
+
+function dhStopInlineCamera() {
+    if (dhInlineScanTimer) {
+        clearInterval(dhInlineScanTimer);
+        dhInlineScanTimer = null;
+    }
+    if (dhCamStream) {
+        try { dhCamStream.getTracks().forEach(t => t.stop()); } catch(e) {}
+        dhCamStream = null;
+    }
+    const video = document.getElementById('dhCamVideo');
+    if (video) {
+        try { video.pause(); } catch(e) {}
+        video.srcObject = null;
+    }
+}
+
+function dhSwitchInlineCamera() {
+    dhCamFacingMode = (dhCamFacingMode === 'environment') ? 'user' : 'environment';
+    dhStartInlineCamera();
+}
+
+function dhStartInlineCamera() {
+    dhStopInlineCamera();
+    const video = document.getElementById('dhCamVideo');
+    const statusEl = document.getElementById('dhCamStatus');
+    if (!video) return;
+
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        if (statusEl) {
+            statusEl.innerHTML = '<i class="fas fa-video-slash text-xl text-red-400"></i><span>Kamera tidak didukung di browser ini. Gunakan input ID manual di bawah.</span>';
+            statusEl.classList.remove('hidden');
+        }
         return;
     }
-    scanMode = 'daftar-hadir';
-    openCameraPopup();
+    if (statusEl) {
+        statusEl.innerHTML = '<i class="fas fa-circle-notch fa-spin text-xl"></i><span>Menyalakan kamera...</span>';
+        statusEl.classList.remove('hidden');
+    }
+
+    const startWithConstraints = (constraints, isFallback) => {
+        navigator.mediaDevices.getUserMedia(constraints).then(stream => {
+            const view = document.getElementById('view-daftar-hadir-guru');
+            if (view && view.style.display === 'none') {
+                stream.getTracks().forEach(t => t.stop());
+                return;
+            }
+            dhCamStream = stream;
+            video.srcObject = stream;
+            video.play().catch(() => {});
+            if (statusEl) statusEl.classList.add('hidden');
+            _dhStartDecodeLoop(video);
+        }).catch(err => {
+            if (!isFallback) {
+                startWithConstraints({ video: true, audio: false }, true);
+                return;
+            }
+            if (statusEl) {
+                statusEl.innerHTML = '<i class="fas fa-video-slash text-xl text-amber-400"></i><span>Izin kamera ditolak atau kamera tidak tersedia (' + (err && err.name ? err.name : 'Error') + '). Gunakan input ID manual.</span>';
+                statusEl.classList.remove('hidden');
+            }
+        });
+    };
+
+    startWithConstraints({ video: { facingMode: dhCamFacingMode, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false }, false);
 }
-function dhToggleCamera() { dhOpenCameraPopup(); }
-function dhStartCamera()  {}
-function dhStopCamera()   { dhStopPopup(); }
-function dhSwitchCam()    {}
+
+function _dhStartDecodeLoop(video) {
+    const canvas = document.createElement('canvas');
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+
+    const decodeTick = () => {
+        if (!dhCamStream || !video || video.readyState < video.HAVE_ENOUGH_DATA) return;
+        const W = video.videoWidth;
+        const H = video.videoHeight;
+        if (!W || !H) return;
+        canvas.width = W;
+        canvas.height = H;
+        ctx.drawImage(video, 0, 0, W, H);
+
+        if (typeof ZXing !== 'undefined') {
+            try {
+                if (!dhInlineZxReader) {
+                    const hints = new Map();
+                    hints.set(ZXing.DecodeHintType.TRY_HARDER, true);
+                    hints.set(ZXing.DecodeHintType.ALSO_INVERTED, true);
+                    dhInlineZxReader = new ZXing.BrowserQRCodeReader(hints);
+                }
+                const lum = new ZXing.HTMLCanvasElementLuminanceSource(canvas);
+                const bmp = new ZXing.BinaryBitmap(new ZXing.HybridBinarizer(lum));
+                const result = dhInlineZxReader.decodeBitmap(bmp);
+                if (result && result.getText()) {
+                    _dhHandleInlineCode(result.getText());
+                    return;
+                }
+            } catch(e) {}
+        }
+        if (typeof jsQR !== 'undefined') {
+            try {
+                const imgData = ctx.getImageData(0, 0, W, H);
+                const r = jsQR(imgData.data, W, H, { inversionAttempts: 'attemptBoth' });
+                if (r && r.data) _dhHandleInlineCode(r.data);
+            } catch(e) {}
+        }
+    };
+
+    const beginTimer = () => {
+        if (dhInlineScanTimer) clearInterval(dhInlineScanTimer);
+        dhInlineScanTimer = setInterval(decodeTick, 120);
+    };
+
+    if (typeof ZXing !== 'undefined' || typeof jsQR !== 'undefined') {
+        beginTimer();
+        return;
+    }
+    const s = document.createElement('script');
+    s.src = 'https://cdn.jsdelivr.net/npm/@zxing/library@0.19.1/umd/index.min.js';
+    s.onload = beginTimer;
+    s.onerror = () => {
+        const s2 = document.createElement('script');
+        s2.src = 'https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js';
+        s2.onload = beginTimer;
+        document.head.appendChild(s2);
+    };
+    document.head.appendChild(s);
+}
+
+function _dhHandleInlineCode(raw) {
+    const code = String(raw || '').trim();
+    if (!code) return;
+    const now = Date.now();
+    if (dhInlineCooldown[code] && (now - dhInlineCooldown[code]) < 2500) return;
+    dhInlineCooldown[code] = now;
+    dhOnScanResult(code);
+}
+
+function dhRenderRecentScans() {
+    const wrap = document.getElementById('dhRecentScansWrap');
+    const list = document.getElementById('dhRecentScansList');
+    if (!wrap || !list) return;
+    if (!dhRecentScans.length) {
+        wrap.classList.add('hidden');
+        list.innerHTML = '';
+        return;
+    }
+    wrap.classList.remove('hidden');
+    list.innerHTML = dhRecentScans.map(item => `
+        <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-[#f5faf7] border border-[#d4e4d7]">
+            <div class="flex items-center gap-2.5 min-w-0">
+                <div class="w-7 h-7 rounded-full bg-[#14532d] text-white flex items-center justify-center shrink-0 text-[11px]">
+                    <i class="fas fa-check"></i>
+                </div>
+                <div class="min-w-0">
+                    <p class="text-xs font-bold text-gray-800 truncate">${typeof escapeHtml === 'function' ? escapeHtml(item.nama) : item.nama}</p>
+                    <p class="text-[10px] text-gray-500 truncate">${item.roleType === 'guru' ? 'Guru' : 'Siswa'}${item.info ? ' • ' + (typeof escapeHtml === 'function' ? escapeHtml(item.info) : item.info) : ''} • ${item.scanType === 'pulang' ? 'Pulang (100%)' : 'Hadir (50%)'}</p>
+                </div>
+            </div>
+            <span class="text-[10px] font-bold text-[#14532d] shrink-0">${item.waktu}</span>
+        </div>
+    `).join('');
+}
+
+function dhOpenCameraPopup() {
+    dhStartInlineCamera();
+}
+function dhToggleCamera() { dhStartInlineCamera(); }
+function dhStartCamera()  { dhStartInlineCamera(); }
+function dhStopCamera()   { dhStopInlineCamera(); }
+function dhSwitchCam()    { dhSwitchInlineCamera(); }
 function dhToggleTorch()  {}
 function dhBeginScan(video, canvas) {}
 function dhOnDetected(text) {
@@ -703,172 +875,127 @@ function dhPlayBeep(type = 'success') {
     } catch(e) { }
 }
 var dhLastScannedNisn = null;
-function dhOnScanResult(rawNisn) {
-    const nisn = String(rawNisn).replace(/[^a-zA-Z0-9]/g,'').trim();
-    const notif = document.getElementById('dhScanNotif');
-    const tanggal = document.getElementById('dhTanggal')?.value || siakadTodayStr();
+var dhUniversalSavingMap = {};
+var dhGpsEnabled = false;
 
-    // Paksa mode siswa untuk role guru/pengajar & wali kelas (tanpa scan guru)
-    if (dhModeFilter === 'guru' && currentUser && (currentUser.role === 'guru' || currentUser.role === 'walikelas')) {
-        dhModeFilter = 'siswa';
-    }
-    if (dhModeFilter === 'guru') {
-        // PERBAIKAN: sebelumnya nama guru dicari dari `guruLocalCache`, cache milik
-        // halaman Scan Absensi Guru yang lama (tidak pernah dimuat di halaman Daftar
-        // Hadir ini) — sehingga selalu kosong dan hasil scan jatuh ke nama placeholder.
-        // Sumber data yang benar di halaman ini adalah `dhGuruList`, yang sudah
-        // dimuat oleh dhRenderGuruTable() saat tab "Guru" dibuka.
-        const guruListLoaded = Array.isArray(dhGuruList) && dhGuruList.length > 0;
-        const guruInfo = guruListLoaded
-            ? dhGuruList.find(g => String(g.nip || '').replace(/[^a-zA-Z0-9]/g, '').trim() === nisn)
-            : null;
-
-        if (guruListLoaded && !guruInfo) {
-            dhPlayBeep('error');
-            notif.className = 'rounded-xl p-3 text-sm font-semibold text-center bg-red-50 text-red-600 border border-red-100';
-            notif.innerHTML = '<i class="fas fa-circle-xmark mr-1"></i> NIP [' + nisn + '] tidak terdaftar sebagai guru';
-            notif.classList.remove('hidden');
-            setTimeout(() => notif.classList.add('hidden'), 3000);
-            return;
-        }
-
-        const namaGuru = guruInfo ? guruInfo.nama : ('Guru [' + nisn + ']');
-        // PERBAIKAN: simpan NIP asli dari profil_guru (guruInfo.nip), bukan hasil
-        // QR yang sudah dibersihkan (nisn) — supaya baris absensi_guru yang
-        // tersimpan cocok persis dengan NIP di Rekap Bulanan tab Guru, sehingga
-        // hasil scan dipastikan ikut terhitung di rekap (bukan cuma tersimpan
-        // di tabel tapi "nyasar" karena format NIP beda).
-        const nipToSave = guruInfo ? guruInfo.nip : nisn;
-
-        // PERBAIKAN: sebelumnya scan guru tidak mengecek status terkunci/menyimpan
-        // (dhGuruLockedMap / dhGuruSavingMap) seperti alur siswa, jadi scan ulang QR
-        // yang sama bisa dikirim berkali-kali dan baris di tabel Guru tidak pernah
-        // diperbarui setelah tersimpan — terlihat seolah "kebaca tapi tidak tersimpan".
-        if (dhGuruLockedMap[nisn]) {
-            dhPlayBeep('error');
-            notif.className = 'rounded-xl p-3 text-sm font-semibold text-center bg-yellow-50 text-yellow-700 border border-yellow-100';
-            notif.innerHTML = '<i class="fas fa-lock mr-1"></i> ' + namaGuru + ' sudah tercatat Hadir hari ini';
-            notif.classList.remove('hidden');
-            setTimeout(() => notif.classList.add('hidden'), 2500);
-            return;
-        }
-        if (dhGuruSavingMap[nisn]) return;
-
-        dhGuruSavingMap[nisn] = true;
-        if (dhModeFilter === 'guru') _dhRenderGuruRows();
-        dhPlayBeep('success');
-        notif.className = 'rounded-xl p-3 text-sm font-semibold text-center bg-[#e8ecf4] text-[#1b2a4a] border border-blue-100';
-        notif.innerHTML = '<i class="fas fa-circle-notch fa-spin mr-1"></i> Menyimpan ' + namaGuru + '...';
-        notif.classList.remove('hidden');
-        siakadRun
-            .withSuccessHandler(res => {
-                delete dhGuruSavingMap[nisn];
-                if (res && res.success) {
-                    dhGuruLockedMap[nisn] = { jam: new Date().toTimeString().slice(0, 5) };
-                    notif.className = 'rounded-xl p-3 text-sm font-semibold text-center bg-[#e8ecf4] text-[#152238] border border-blue-100';
-                    notif.innerHTML = '<i class="fas fa-circle-check mr-1"></i> ' + namaGuru + ' Hadir (tersimpan)';
-                } else {
-                    dhPlayBeep('error');
-                    notif.className = 'rounded-xl p-3 text-sm font-semibold text-center bg-red-50 text-red-600 border border-red-100';
-                    notif.innerHTML = '<i class="fas fa-circle-xmark mr-1"></i> Gagal simpan: ' + ((res && res.message) || 'Error');
-                }
-                // Perbarui tabel Daftar Hadir Guru supaya status "Hadir" langsung
-                // terlihat setelah scan berhasil, tanpa perlu pindah tab / refresh.
-                if (dhModeFilter === 'guru') _dhRenderGuruRows();
-                notif.classList.remove('hidden');
-                setTimeout(() => notif.classList.add('hidden'), 2500);
-            })
-            .withFailureHandler(err => {
-                delete dhGuruSavingMap[nisn];
-                if (dhModeFilter === 'guru') _dhRenderGuruRows();
-                dhPlayBeep('error');
-                notif.className = 'rounded-xl p-3 text-sm font-semibold text-center bg-red-50 text-red-600 border border-red-100';
-                notif.innerHTML = '<i class="fas fa-circle-xmark mr-1"></i> Error: ' + String(err);
-                notif.classList.remove('hidden');
-                setTimeout(() => notif.classList.add('hidden'), 3000);
-            })
-            .submitDaftarHadirGuru([{ nip: nipToSave, nama: namaGuru, status: 'hadir' }], tanggal, namaGuru, '');
-        return;
-    }
-
-    const siswa = dhStudents.find(s => String(s.nisn).replace(/[^a-zA-Z0-9]/g,'').trim() === nisn || String(s.nisn).trim() === nisn);
-    if (!siswa) {
-        dhPlayBeep('error');
-        notif.className = 'rounded-xl p-3 text-sm font-semibold text-center bg-red-50 text-red-600 border border-red-100';
-        notif.innerHTML = '<i class="fas fa-circle-xmark mr-1"></i> Id [' + nisn + '] tidak ada di kelas ini';
-        notif.classList.remove('hidden');
-        setTimeout(() => notif.classList.add('hidden'), 3000);
-        return;
-    }
-    if (dhLockedMap[nisn]) {
-        dhPlayBeep('error');
-        const lockedObj = dhLockedMap[nisn];
-        const st = (lockedObj && typeof lockedObj === 'object') ? lockedObj.status : String(lockedObj);
-        notif.className = 'rounded-xl p-3 text-sm font-semibold text-center bg-yellow-50 text-yellow-700 border border-yellow-100';
-        notif.innerHTML = '<i class="fas fa-lock mr-1"></i> ' + siswa.nama + ' sudah absen (' + st.charAt(0).toUpperCase() + st.slice(1) + ')';
-        notif.classList.remove('hidden');
-        setTimeout(() => notif.classList.add('hidden'), 2500);
-        return;
-    }
-    if (dhSavingMap[nisn]) return; 
-    const kelasDropdown = document.getElementById('dhKelasSelect').value;
-    const mapelDipilih = document.getElementById('dhMapelSelect')?.value || '';
-    if (!kelasDropdown || !tanggal) {
-        dhPlayBeep('error');
-        notif.className = 'rounded-xl p-3 text-sm font-semibold text-center bg-yellow-50 text-yellow-700 border border-yellow-100';
-        notif.innerHTML = '<i class="fas fa-triangle-exclamation mr-1"></i> Pilih kelas dan tanggal terlebih dahulu';
-        notif.classList.remove('hidden');
-        setTimeout(() => notif.classList.add('hidden'), 2500);
-        return;
-    }
-    if (!mapelDipilih) {
-        dhPlayBeep('error');
-        notif.className = 'rounded-xl p-3 text-sm font-semibold text-center bg-orange-50 text-orange-700 border border-orange-100';
-        notif.innerHTML = '<i class="fas fa-book-open mr-1"></i> Pilih mata pelajaran dulu sebelum scan!';
-        notif.classList.remove('hidden');
-        setTimeout(() => notif.classList.add('hidden'), 3000);
-        document.getElementById('dhMapelSelect')?.focus();
-        return;
-    }
-    const kelasSiswa = (kelasDropdown === 'SEMUA') ? siswa.kelas : kelasDropdown;
-    dhLastScannedNisn = nisn;
-    dhSavingMap[nisn] = true;
-    delete dhStatusMap[nisn];
-    dhPlayBeep('success');
-    dhRenderStudentTable();
-    notif.className = 'rounded-xl p-3 text-sm font-semibold text-center bg-[#e8ecf4] text-[#1b2a4a] border border-blue-100';
-    notif.innerHTML = '<i class="fas fa-circle-notch fa-spin mr-1"></i> Menyimpan ' + siswa.nama + '...';
-    notif.classList.remove('hidden');
-    const row = document.getElementById('dh-row-' + nisn);
-    if (row) row.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+function dhRefreshGpsConfig() {
+    if (typeof siakadRun === 'undefined') return;
     siakadRun
         .withSuccessHandler(res => {
-            delete dhSavingMap[nisn];
-            if (res && res.success) {
-                const jamNow = new Date().toTimeString().slice(0, 5);
-                dhLockedMap[nisn] = { status: 'hadir', jamDatang: jamNow, hasJamDatang: true };
-                dhRenderStudentTable();
-                notif.className = 'rounded-xl p-3 text-sm font-semibold text-center bg-[#e8ecf4] text-[#152238] border border-blue-100';
-                notif.innerHTML = '<i class="fas fa-circle-check mr-1"></i> ' + siswa.nama + ' Hadir (tersimpan)';
-            } else {
-                dhPlayBeep('error');
-                dhRenderStudentTable();
-                notif.className = 'rounded-xl p-3 text-sm font-semibold text-center bg-red-50 text-red-600 border border-red-100';
-                notif.innerHTML = '<i class="fas fa-circle-xmark mr-1"></i> Gagal simpan: ' + ((res && res.message) || 'Error tidak diketahui');
+            const cfg = (res && (res.config || res.data)) || {};
+            dhGpsEnabled = (cfg.gps_radius_enabled === '1' || cfg.gps_radius_enabled === true);
+            if (dhGpsEnabled && navigator.geolocation) {
+                navigator.geolocation.getCurrentPosition(
+                    () => {},
+                    () => {},
+                    { enableHighAccuracy: true, timeout: 8000 }
+                );
             }
-            notif.classList.remove('hidden');
-            setTimeout(() => notif.classList.add('hidden'), 2200);
         })
-        .withFailureHandler(err => {
-            delete dhSavingMap[nisn];
-            dhRenderStudentTable();
-            dhPlayBeep('error');
-            notif.className = 'rounded-xl p-3 text-sm font-semibold text-center bg-red-50 text-red-600 border border-red-100';
-            notif.innerHTML = '<i class="fas fa-circle-xmark mr-1"></i> Error: ' + String(err);
-            notif.classList.remove('hidden');
-            setTimeout(() => notif.classList.add('hidden'), 3000);
-        })
-        .submitDaftarHadirGuru([{ nisn: siswa.nisn, nama: siswa.nama, kelas: kelasSiswa, status: 'hadir' }], tanggal, currentUser ? (currentUser.nama || currentUser.username || 'Guru') : 'Guru', (document.getElementById('dhMapelSelect')?.value || ''));
+        .getAppConfig();
+}
+
+function dhOnScanResult(rawNisn) {
+    const kode = String(rawNisn || '').replace(/[^a-zA-Z0-9]/g, '').trim();
+    const notif = document.getElementById('dhScanNotif');
+    const tanggal = (typeof siakadTodayStr === 'function') ? siakadTodayStr() : new Date().toISOString().split('T')[0];
+    if (!kode) return;
+    if (dhUniversalSavingMap[kode]) return;
+
+    dhUniversalSavingMap[kode] = true;
+    if (notif) {
+        notif.className = 'rounded-xl p-3 text-sm font-semibold text-center bg-[#e8f1e9] text-[#434343] border border-[#bed2c4]';
+        notif.innerHTML = '<i class="fas fa-circle-notch fa-spin mr-1"></i> Memproses ID [' + kode + ']...';
+        notif.classList.remove('hidden');
+    }
+
+    const sendScan = (lat, lng) => {
+        siakadRun
+            .withSuccessHandler(res => {
+                delete dhUniversalSavingMap[kode];
+                if (res && res.success) {
+                    dhPlayBeep('success');
+                    const waktuStr = (res.waktu ? String(res.waktu).slice(0, 5) : new Date().toTimeString().slice(0, 5));
+                    dhRecentScans.unshift({
+                        nama: res.nama || kode,
+                        roleType: res.roleType || 'siswa',
+                        scanType: res.scanType || 'masuk',
+                        info: res.kelas || '',
+                        waktu: waktuStr
+                    });
+                    if (dhRecentScans.length > 3) dhRecentScans = dhRecentScans.slice(0, 3);
+                    dhRenderRecentScans();
+                    if (typeof _sendCameraFeedback === 'function') {
+                        _sendCameraFeedback('SCAN_SUCCESS', res.nama || kode, res.kelas || '');
+                    }
+                    if (notif) {
+                        notif.className = 'rounded-xl p-3 text-sm font-semibold text-center bg-[#e8f1e9] text-[#14532d] border border-[#bed2c4]';
+                        notif.innerHTML = '<i class="fas fa-circle-check mr-1"></i> ' + (res.message || 'Absensi berhasil!');
+                        notif.classList.remove('hidden');
+                        setTimeout(() => notif.classList.add('hidden'), 3000);
+                    }
+                } else if (res && (res.tooEarly || res.outsideTime || res.outOfRadius || res.gpsError || res.isHoliday)) {
+                    dhPlayBeep('error');
+                    if (typeof _sendCameraFeedback === 'function') {
+                        _sendCameraFeedback('SCAN_ERROR', res.nama || kode, res.message || 'Tidak memenuhi syarat scan');
+                    }
+                    if (notif) {
+                        notif.className = 'rounded-xl p-3 text-sm font-semibold text-center bg-amber-50 text-amber-700 border border-amber-200';
+                        notif.innerHTML = '<i class="fas fa-exclamation-triangle mr-1"></i> ' + (res.message || 'Scan ditolak.');
+                        notif.classList.remove('hidden');
+                        setTimeout(() => notif.classList.add('hidden'), 3500);
+                    }
+                } else if (res && res.alreadyScanned) {
+                    dhPlayBeep('error');
+                    if (typeof _sendCameraFeedback === 'function') {
+                        _sendCameraFeedback('SCAN_ERROR', res.nama || kode, res.message || 'Sudah absen hari ini');
+                    }
+                    if (notif) {
+                        notif.className = 'rounded-xl p-3 text-sm font-semibold text-center bg-yellow-50 text-yellow-700 border border-yellow-200';
+                        notif.innerHTML = '<i class="fas fa-lock mr-1"></i> ' + (res.message || 'Sudah absen hari ini.');
+                        notif.classList.remove('hidden');
+                        setTimeout(() => notif.classList.add('hidden'), 3000);
+                    }
+                } else {
+                    dhPlayBeep('error');
+                    const msg = (res && res.message) || 'ID tidak terdaftar';
+                    if (typeof _sendCameraFeedback === 'function') {
+                        _sendCameraFeedback('SCAN_ERROR', 'ID Tidak Dikenal', msg);
+                    }
+                    if (notif) {
+                        notif.className = 'rounded-xl p-3 text-sm font-semibold text-center bg-red-50 text-red-600 border border-red-100';
+                        notif.innerHTML = '<i class="fas fa-circle-xmark mr-1"></i> ' + msg;
+                        notif.classList.remove('hidden');
+                        setTimeout(() => notif.classList.add('hidden'), 3000);
+                    }
+                }
+            })
+            .withFailureHandler(err => {
+                delete dhUniversalSavingMap[kode];
+                dhPlayBeep('error');
+                const msg = String((err && err.message) || err || 'Terjadi kesalahan server');
+                if (typeof _sendCameraFeedback === 'function') {
+                    _sendCameraFeedback('SCAN_ERROR', 'Gagal Scan', msg);
+                }
+                if (notif) {
+                    notif.className = 'rounded-xl p-3 text-sm font-semibold text-center bg-red-50 text-red-600 border border-red-100';
+                    notif.innerHTML = '<i class="fas fa-circle-xmark mr-1"></i> ' + msg;
+                    notif.classList.remove('hidden');
+                    setTimeout(() => notif.classList.add('hidden'), 3000);
+                }
+            })
+            .scanUniversal(kode, tanggal, lat, lng);
+    };
+
+    if (dhGpsEnabled && navigator.geolocation) {
+        navigator.geolocation.getCurrentPosition(
+            ({ coords }) => sendScan(coords.latitude, coords.longitude),
+            () => sendScan(null, null),
+            { enableHighAccuracy: true, maximumAge: 5000, timeout: 8000 }
+        );
+    } else {
+        sendScan(null, null);
+    }
 }
 function dhSubmitManual() {
     const inp = document.getElementById('dhManualNisn');

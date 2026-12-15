@@ -17,7 +17,7 @@ switch ($action) {
 
             // 1. Login Siswa via NISN
             // Password default siswa = tanggal lahir format DDMMYYYY (misal: 15082010)
-            // Jika tanggal lahir kosong, password default = NISN itu sendiri
+            // Akun dengan password kustom tetap memakai password tersebut.
             $searchNisn = $nisn ?: $username;
             if ($searchNisn) {
                 $stmt = $pdo->prepare("SELECT * FROM siswa WHERE nisn = ? AND status_siswa = 'aktif'");
@@ -25,10 +25,7 @@ switch ($action) {
                 $siswa = $stmt->fetch();
 
                 if ($siswa) {
-                    $tglLahir = $siswa['tanggal_lahir'] ?? '';
-                    $passwordDefault = $tglLahir
-                        ? date('dmY', strtotime($tglLahir))
-                        : $siswa['nisn'];
+                    $passwordDefault = passwordFromBirthDate($siswa['tanggal_lahir'] ?? null);
                     $customPass = $siswa['password_custom'] ?? '';
                     $passOk = false;
                     if (!empty($customPass)) {
@@ -44,10 +41,10 @@ switch ($action) {
 
                         $ins = $pdo->prepare("INSERT INTO sessions (token, identifier, role, expiry) VALUES (?, ?, 'siswa', ?)");
                         $ins->execute([$token, $siswa['nisn'], $expiry]);
+                        setAuthCookie($token, 86400);
 
                         sendJson([
                             'success' => true,
-                            'token' => $token,
                             'role' => 'siswa',
                             'username' => $siswa['nisn'],
                             'nama' => $siswa['nama'],
@@ -73,12 +70,37 @@ switch ($action) {
                 $stmt->execute([$username, $username]);
                 $user = $stmt->fetch();
 
-                if (!$user) {
-                    // Guru terdaftar di Data Guru tapi belum punya akun User →
-                    // daftarkan otomatis (username & password default = NIP), lalu coba lagi.
-                    syncGuruUserAccounts($pdo);
-                    $stmt->execute([$username, $username]);
-                    $user = $stmt->fetch();
+                $profile = null;
+                if (!$user || in_array($user['role'], ['guru', 'walikelas', 'kepsek', 'wakel'], true)) {
+                    $profileStmt = $pdo->prepare("SELECT nip, nama_guru, tanggal_lahir FROM profil_guru WHERE nip = ?");
+                    $profileStmt->execute([!empty($user['nip']) ? $user['nip'] : $username]);
+                    $profile = $profileStmt->fetch();
+                    $birthPassword = passwordFromBirthDate($profile['tanggal_lahir'] ?? null);
+                    if ($profile && !$user) {
+                        if ($birthPassword === null || !hash_equals($birthPassword, $password)) {
+                            sendJson(['success' => false, 'message' => 'Password salah atau tanggal lahir guru belum diisi.']);
+                        }
+                        createTeacherLogin($pdo, $profile['nip'], $profile['nama_guru'], $profile['tanggal_lahir']);
+                        $stmt->execute([$username, $username]);
+                        $user = $stmt->fetch();
+                    } elseif ($profile && $birthPassword !== null &&
+                        ($password === $birthPassword || $password === $profile['nip'])) {
+                        $stored = $user['password'] ?? '';
+                        $legacyDefault = password_verify($profile['nip'], $stored) || $stored === $profile['nip'];
+                        if ($legacyDefault && $password === $birthPassword) {
+                            $hash = password_hash($birthPassword, PASSWORD_DEFAULT);
+                            $update = $pdo->prepare("UPDATE users SET password = ? WHERE id = ? AND password = ?");
+                            $update->execute([$hash, $user['id'], $stored]);
+                            if ($update->rowCount() === 0) {
+                                $stmt->execute([$username, $username]);
+                                $user = $stmt->fetch();
+                            } else {
+                                $user['password'] = $hash;
+                            }
+                        } elseif ($legacyDefault) {
+                            sendJson(['success' => false, 'message' => 'Gunakan tanggal lahir dengan format DDMMYYYY.']);
+                        }
+                    }
                 }
 
                 if ($user) {
@@ -87,10 +109,8 @@ switch ($action) {
                     $storedPass = $user['password'] ?? '';
 
                     if (password_verify($password, $storedPass)) {
-                        // Hash bcrypt valid
                         $validPass = true;
                     } elseif (strlen($storedPass) < 60 && $storedPass === $password) {
-                        // Password lama plaintext — izinkan login dan langsung upgrade ke hash
                         $newHash = password_hash($password, PASSWORD_DEFAULT);
                         $pdo->prepare("UPDATE users SET password = ? WHERE id = ?")
                             ->execute([$newHash, $user['id']]);
@@ -103,6 +123,7 @@ switch ($action) {
 
                         $ins = $pdo->prepare("INSERT INTO sessions (token, identifier, role, expiry) VALUES (?, ?, ?, ?)");
                         $ins->execute([$token, $user['username'], $user['role'], $expiry]);
+                        setAuthCookie($token, 86400);
 
                         // Daftar kelas+mapel yang diajar (multi kelas & multi mapel didukung).
                         $mengajar = getMengajarByNip($pdo, $user['username']);
@@ -110,7 +131,15 @@ switch ($action) {
                         // 'kelas' tetap dikirim (comma-joined) untuk kompatibilitas kode lama,
                         // sekarang berisi UNION dari kelas_wali (jika ada) + semua kelas yang diajar.
                         $kelasGabungan = $kelasMengajarList;
-                        if (!empty($user['kelas_wali'])) $kelasGabungan[] = $user['kelas_wali'];
+                        $resolvedKelasWali = trim((string)($user['kelas_wali'] ?? ''));
+                        if ($resolvedKelasWali === '') {
+                            try {
+                                $stKmW = $pdo->prepare("SELECT nama_kelas FROM kelas_master WHERE wali_kelas = ? OR wali_kelas = ? LIMIT 1");
+                                $stKmW->execute([$user['username'] ?? '', $user['nip'] ?? '']);
+                                $resolvedKelasWali = trim((string)$stKmW->fetchColumn());
+                            } catch (Exception $e) {}
+                        }
+                        if ($resolvedKelasWali !== '') $kelasGabungan[] = $resolvedKelasWali;
                         $kelasGabungan = array_values(array_unique(array_filter($kelasGabungan)));
                         if (empty($kelasGabungan) && !empty($user['kelas'])) {
                             // Fallback: belum pernah dimigrasi ke guru_mengajar, pakai kolom lama.
@@ -137,12 +166,11 @@ switch ($action) {
                         }
                         sendJson(array_merge([
                             'success' => true,
-                            'token' => $token,
                             'role' => $user['role'],
                             'username' => $user['username'],
                             'nama' => $user['nama'] ?? $user['username'],
                             'kelas' => implode(',', $kelasGabungan),
-                            'kelasWali' => $user['kelas_wali'] ?? '',
+                            'kelasWali' => $resolvedKelasWali,
                             'mengajar' => $mengajar,
                             'nip' => ($user['role'] === 'guru' || $user['role'] === 'walikelas') ? ($user['nip'] ?? $user['username'] ?? '') : null,
                             'nisn' => $user['role'] === 'alumni' ? $user['username'] : null
@@ -160,17 +188,21 @@ switch ($action) {
         // ── LOGOUT: Hapus token sesi dari DB (cegah session replay attack) ──
         case 'logout':
             $token = trim($input['token'] ?? '');
+            if ($token === '' && !empty($_SERVER['HTTP_AUTHORIZATION'])) {
+                $ah = $_SERVER['HTTP_AUTHORIZATION'];
+                $token = trim(str_starts_with($ah, 'Bearer ') ? substr($ah, 7) : $ah);
+            }
+            if ($token === '' && !empty($_COOKIE['siakad_token'])) {
+                $token = trim($_COOKIE['siakad_token']);
+            }
             if ($token && preg_match('/^[a-f0-9]{32,128}$/', $token)) {
                 $pdo->prepare("DELETE FROM sessions WHERE token = ?")->execute([$token]);
-                // Hapus juga sesi kedaluwarsa milik user yang sama (clean up)
-                $stmt = $pdo->prepare("SELECT identifier FROM sessions WHERE token = ? LIMIT 1");
-                $stmt->execute([$token]);
-                // Token sudah dihapus, cek identifier dari query sebelum delete
             }
             // Bersihkan juga sesi yang sudah kedaluwarsa (maintenance ringan)
             try {
                 $pdo->exec("DELETE FROM sessions WHERE expiry < NOW()");
             } catch (Exception $e) {}
+            clearAuthCookie();
             sendJson(['success' => true, 'message' => 'Logout berhasil']);
             break;
 
@@ -215,7 +247,7 @@ switch ($action) {
                 $stmt->execute([$pg['nip'], $pg['nip']]);
                 $user = $stmt->fetch();
                 if (!$user) {
-                    syncGuruUserAccounts($pdo);
+                    createTeacherLogin($pdo, $pg['nip'], $pg['nama_guru'], $pg['tanggal_lahir'] ?? null);
                     $stmt->execute([$pg['nip'], $pg['nip']]);
                     $user = $stmt->fetch();
                 }
@@ -321,10 +353,10 @@ switch ($action) {
             $expiry = date('Y-m-d H:i:s', strtotime('+24 hours'));
             $pdo->prepare("INSERT INTO sessions (token, identifier, role, expiry) VALUES (?, ?, ?, ?)")
                 ->execute([$token, $username, $role, $expiry]);
+            setAuthCookie($token, 86400);
 
             $responsePayload = array_merge([
                 'success'   => true,
-                'token'     => $token,
                 'role'      => $role,
                 'username'  => $username,
                 'nama'      => $nama,
@@ -341,21 +373,14 @@ switch ($action) {
 
 
         case 'verifyUser':
-            $token = $input['token'] ?? '';  // KEAMANAN: tidak membaca dari GET
-            $sess = verifyToken($pdo, $token);
-            if ($sess) {
-                sendJson(['success' => true, 'role' => $sess['role'], 'username' => $sess['identifier']]);
-            } else {
-                sendUnauthorized('Sesi tidak valid');
-            }
+            $sess = $currentSession ?? requireAuth($pdo, $input);
+            sendJson(['success' => true, 'role' => $sess['role'], 'username' => $sess['identifier']]);
             break;
 
         case 'myGoogleEmail':
             // Ikat / lihat email Google milik akun sendiri (untuk login via Google).
             // Berlaku untuk semua akun staff di tabel users (admin, bendahara, guru, dll).
-            $token = $input['token'] ?? '';  // KEAMANAN: tidak membaca dari GET
-            $sess = verifyToken($pdo, $token);
-            if (!$sess) { sendUnauthorized('Sesi berakhir. Silakan login ulang.'); }
+            $sess = $currentSession ?? requireAuth($pdo, $input);
             if ($sess['role'] === 'siswa') {
                 sendJson(['success' => false, 'message' => 'Email Google siswa dikelola oleh admin pada menu Data Siswa.']);
             }
@@ -393,7 +418,7 @@ switch ($action) {
         // 2. DATA SISWA, ALUMNI & KENAIKAN KELAS
         // ==========================================
         case 'gantiPassword':
-            $token = $input['token'] ?? '';  // KEAMANAN: tidak membaca dari GET
+            $sess = $currentSession ?? requireAuth($pdo, $input);
             $passwordLama = trim($input['passwordLama'] ?? '');
             $passwordBaru = trim($input['passwordBaru'] ?? '');
 
@@ -405,9 +430,6 @@ switch ($action) {
                 sendJson(['success' => false, 'message' => 'Password baru minimal 6 karakter']);
                 break;
             }
-
-            $sess = verifyToken($pdo, $token);
-            if (!$sess) { sendUnauthorized('Sesi berakhir. Silakan login ulang.'); }
 
             $role       = $sess['role'];
             $identifier = $sess['identifier'];
@@ -423,45 +445,18 @@ switch ($action) {
                     break;
                 }
 
-                // Password default siswa = tanggal lahir DDMMYYYY atau NISN
-                $tglLahir = $siswa['tanggal_lahir'] ?? '';
-                $passwordDefault = $tglLahir ? date('dmY', strtotime($tglLahir)) : $siswa['nisn'];
-
-                // Cek apakah siswa sudah punya custom password di tabel users
-                $userStmt = $pdo->prepare("SELECT * FROM users WHERE username = ? OR nip = ?");
-                $userStmt->execute([$identifier, $identifier]);
-                $userSiswa = $userStmt->fetch();
-
-                if ($userSiswa) {
-                    // Punya akun di tabel users — verifikasi dari sana
-                    $storedPass = $userSiswa['password'];
-                    $valid = false;
-                    if (password_verify($passwordLama, $storedPass)) {
-                        $valid = true;
-                    } elseif (strlen($storedPass) < 60 && $storedPass === $passwordLama) {
-                        $valid = true;
-                    }
-                    if (!$valid) {
-                        sendJson(['success' => false, 'message' => 'Password lama tidak sesuai']);
-                        break;
-                    }
-                    $newHash = password_hash($passwordBaru, PASSWORD_DEFAULT);
-                    $pdo->prepare("UPDATE users SET password = ? WHERE id = ?")->execute([$newHash, $userSiswa['id']]);
-                    $pdo->prepare("UPDATE siswa SET password_custom = ? WHERE nisn = ?")->execute([$newHash, $identifier]);
-                } else {
-                    // Belum punya akun users — verifikasi via password default, lalu buat akun
-                    if ($passwordLama !== $passwordDefault) {
-                        sendJson(['success' => false, 'message' => 'Password lama tidak sesuai (gunakan tanggal lahir format DDMMYYYY atau NISN)']);
-                        break;
-                    }
-                    // Buat akun user untuk siswa agar password custom tersimpan
-                    $newHash = password_hash($passwordBaru, PASSWORD_DEFAULT);
-                    $pdo->prepare("INSERT INTO users (username, password, role, kelas, nip, nama) VALUES (?, ?, 'siswa', ?, '', ?)")
-                        ->execute([$identifier, $newHash, $siswa['kelas'] ?? '', $siswa['nama']]);
-                    $pdo->prepare("UPDATE siswa SET password_custom = ? WHERE nisn = ?")->execute([$newHash, $identifier]);
+                $customPass = $siswa['password_custom'] ?? '';
+                $defaultPass = passwordFromBirthDate($siswa['tanggal_lahir'] ?? null);
+                $valid = $customPass !== '' ? password_verify($passwordLama, $customPass)
+                    : ($defaultPass !== null && hash_equals($defaultPass, $passwordLama));
+                if (!$valid) {
+                    sendJson(['success' => false, 'message' => 'Password lama tidak sesuai']);
                 }
+                $newHash = password_hash($passwordBaru, PASSWORD_DEFAULT);
+                $pdo->prepare("UPDATE siswa SET password_custom = ? WHERE nisn = ?")->execute([$newHash, $identifier]);
                 // Tendang semua sesi aktif milik siswa ini → dipaksa login ulang
                 $pdo->prepare("DELETE FROM sessions WHERE identifier = ?")->execute([$identifier]);
+                clearAuthCookie();
                 sendJson(['success' => true, 'message' => 'Password berhasil diubah! Silakan login ulang dengan password baru.', 'forceLogout' => true]);
                 break;
             }
@@ -493,6 +488,7 @@ switch ($action) {
             $pdo->prepare("UPDATE users SET password = ? WHERE id = ?")->execute([$newHash, $user['id']]);
             // Tendang semua sesi aktif user ini (termasuk perangkat lain) → dipaksa login ulang
             $pdo->prepare("DELETE FROM sessions WHERE identifier = ?")->execute([$identifier]);
+            clearAuthCookie();
             sendJson(['success' => true, 'message' => 'Password berhasil diubah! Silakan login ulang dengan password baru.', 'forceLogout' => true]);
             break;
 
@@ -559,7 +555,7 @@ switch ($action) {
                 "Kode OTP untuk mereset password akun Anda adalah:\n\n" .
                 "    $otp\n\n" .
                 "Kode berlaku 10 menit. Jangan bagikan kode ini kepada siapa pun.\n\n" .
-                "Salam,\nSistem Informasi Akademik (SIAKAD)";
+                "Salam,\nSIAKAD — MTS MA'ARIF NU 24";
             require_once dirname(__DIR__) . '/mailer.php';
             $mailRes = kirimEmailSmtp($email, $subject, $body);
             $sent = $mailRes['ok'] === true;

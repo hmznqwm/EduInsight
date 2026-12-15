@@ -3,7 +3,7 @@
         <div class="p-4 md:p-5 border-b border-gray-100 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
             <div>
                 <h3 class="font-bold text-base text-gray-800">Monitoring Kehadiran</h3>
-                <p class="text-sm text-gray-500 mt-0.5">Data Realtime: <span id="monitoringDate" class="text-[#152238] font-bold">...</span></p>
+                <p class="text-sm text-gray-500 mt-0.5">Data Realtime: <span id="monitoringDate" class="text-[#313131] font-bold">...</span></p>
             </div>
             <div class="flex flex-wrap items-center gap-2 justify-end w-full sm:w-auto">
                 <div class="flex items-center gap-2 bg-white px-3 py-2 rounded-xl border border-gray-200 shadow-sm">
@@ -11,6 +11,9 @@
                     <span class="text-gray-400 text-xs">—</span>
                     <input type="date" id="exportMonEnd" class="text-sm border-none focus:ring-0 text-gray-600 font-bold bg-transparent cursor-pointer" title="Tanggal Akhir" autocomplete="off">
                 </div>
+                <button type="button" id="btnExportMonitoring" onclick="exportMonitoringExcel()" class="inline-flex items-center gap-2 rounded-lg bg-[#14532d] px-3 py-2 text-xs font-bold text-white">
+                    <i class="fas fa-file-excel" aria-hidden="true"></i> Export Excel
+                </button>
             </div>
         </div>
         <div class="tbl-toolbar">
@@ -34,7 +37,7 @@
                 <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
                     <i class="fas fa-search text-gray-400 text-xs"></i>
                 </div>
-                <input type="text" oninput="handleTableSearch('monitoring', this.value)" class="bg-gray-50 border border-gray-200 text-gray-900 text-xs rounded-lg focus:ring-[#5b7aaa] focus:border-[#1b2a4a] block w-full pl-10 p-2 transition-all" placeholder="Cari Nama / Kelas..." autocomplete="off">
+                <input type="text" oninput="handleTableSearch('monitoring', this.value)" class="bg-gray-50 border border-gray-200 text-gray-900 text-xs rounded-lg focus:ring-[#4a7456] focus:border-[#14532d] block w-full pl-10 p-2 transition-all" placeholder="Cari Nama / Kelas..." autocomplete="off">
             </div>
         </div>
         <div class="overflow-x-auto">

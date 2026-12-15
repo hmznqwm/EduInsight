@@ -2,33 +2,29 @@
             <div class="space-y-5 pb-6">
               
               <!-- Header Section -->
-              <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4 bg-white p-5 rounded-2xl border border-gray-100 shadow-sm">
+              <div class="summary-panel bg-white p-5 rounded-2xl border border-gray-100 shadow-sm">
                 <div>
                   <h3 class="text-base font-bold text-gray-800 flex items-center gap-2">
-                    <i class="fas fa-hand-paper text-[#1b2a4a]"></i> Perizinan Saya
+                    <i class="fas fa-hand-paper text-[#434343]"></i> Perizinan Saya
                   </h3>
                   <p class="text-xs text-gray-500 mt-1">Ajukan izin atau sakit ke guru mata pelajaran</p>
                 </div>
-                <div class="flex items-center gap-3 flex-wrap md:justify-end md:ml-auto shrink-0">
-                  <!-- Stats Pills -->
-                  <div class="flex flex-wrap gap-2 items-center" id="statPzSiswaWrap">
-                    <span class="inline-flex items-center gap-2 bg-amber-50 border border-amber-200 rounded-full px-3.5 py-1.5 text-[11px]">
-                      <i class="fas fa-hourglass-half text-amber-600 text-[10px]"></i>
-                      <b class="text-sm font-bold text-amber-700 leading-none" id="statPzSiswaMenunggu">-</b>
-                      <span class="font-bold text-amber-600 uppercase tracking-wider text-[10px]">Menunggu</span>
-                    </span>
-                    <span class="inline-flex items-center gap-2 bg-emerald-50 border border-emerald-200 rounded-full px-3.5 py-1.5 text-[11px]">
-                      <i class="fas fa-check-circle text-emerald-600 text-[10px]"></i>
-                      <b class="text-sm font-bold text-emerald-700 leading-none" id="statPzSiswaDisetujui">-</b>
-                      <span class="font-bold text-emerald-600 uppercase tracking-wider text-[10px]">Disetujui</span>
-                    </span>
-                    <span class="inline-flex items-center gap-2 bg-rose-50 border border-rose-200 rounded-full px-3.5 py-1.5 text-[11px]">
-                      <i class="fas fa-times-circle text-rose-600 text-[10px]"></i>
-                      <b class="text-sm font-bold text-rose-700 leading-none" id="statPzSiswaDitolak">-</b>
-                      <span class="font-bold text-rose-600 uppercase tracking-wider text-[10px]">Ditolak</span>
-                    </span>
+                <div class="summary-actions">
+                  <div class="summary-grid" id="statPzSiswaWrap">
+                    <div class="summary-metric" data-tone="pending">
+                      <span class="summary-label"><i class="fas fa-hourglass-half" aria-hidden="true"></i><span>Menunggu</span></span>
+                      <strong class="summary-value" id="statPzSiswaMenunggu">–</strong>
+                    </div>
+                    <div class="summary-metric" data-tone="positive">
+                      <span class="summary-label"><i class="fas fa-check" aria-hidden="true"></i><span>Disetujui</span></span>
+                      <strong class="summary-value" id="statPzSiswaDisetujui">–</strong>
+                    </div>
+                    <div class="summary-metric" data-tone="negative">
+                      <span class="summary-label"><i class="fas fa-times" aria-hidden="true"></i><span>Ditolak</span></span>
+                      <strong class="summary-value" id="statPzSiswaDitolak">–</strong>
+                    </div>
                   </div>
-                  <button onclick="openModalAjukanIzinSiswa()" class="btn-ajukan-izin-siswa inline-flex items-center gap-2 bg-[#1b2a4a] hover:bg-[#152238] text-white text-sm font-bold px-4 py-2.5 rounded-xl transition shadow-sm whitespace-nowrap">
+                  <button onclick="openModalAjukanIzinSiswa()" class="btn-ajukan-izin-siswa inline-flex items-center gap-2 bg-[#14532d] hover:bg-[#123c25] text-white text-sm font-bold px-4 py-2.5 rounded-xl transition shadow-sm whitespace-nowrap">
                     <i class="fas fa-plus"></i> Ajukan Izin / Sakit
                   </button>
                 </div>
@@ -36,18 +32,18 @@
 
                   <!-- Filters Card -->
               <div class="bg-white rounded-2xl p-4 border border-gray-100 shadow-sm">
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div class="pz-filter-grid grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
                     <label class="block text-[10px] font-bold text-gray-500 mb-1.5 uppercase tracking-wider">
                       Bulan
                     </label>
-                    <input type="month" id="filterPzSiswaBulan" onchange="loadPerizinanSiswaMilikSaya()" class="w-full bg-gray-50 border border-gray-200 text-gray-800 text-sm rounded-xl px-3 py-2 outline-none focus:bg-white focus:ring-2 focus:ring-[#b8c4d8] focus:border-[#1b2a4a] transition" autocomplete="off">
+                    <input type="month" id="filterPzSiswaBulan" onchange="loadPerizinanSiswaMilikSaya()" class="w-full bg-gray-50 border border-gray-200 text-gray-800 text-sm rounded-xl px-3 py-2 outline-none focus:bg-white focus:ring-2 focus:ring-[#bed2c4] focus:border-[#14532d] transition" autocomplete="off">
                   </div>
                   <div>
                     <label class="block text-[10px] font-bold text-gray-500 mb-1.5 uppercase tracking-wider">
                       Status
                     </label>
-                    <select id="filterPzSiswaStatus" onchange="loadPerizinanSiswaMilikSaya()" class="w-full bg-gray-50 border border-gray-200 text-gray-800 text-sm rounded-xl px-3 py-2 outline-none cursor-pointer focus:bg-white focus:ring-2 focus:ring-[#b8c4d8] focus:border-[#1b2a4a] transition">
+                    <select id="filterPzSiswaStatus" onchange="loadPerizinanSiswaMilikSaya()" class="w-full bg-gray-50 border border-gray-200 text-gray-800 text-sm rounded-xl px-3 py-2 outline-none cursor-pointer focus:bg-white focus:ring-2 focus:ring-[#bed2c4] focus:border-[#14532d] transition">
                       <option value="">Semua Status</option>
                       <option value="Menunggu" selected>Menunggu</option>
                       <option value="Disetujui">Disetujui</option>
@@ -78,9 +74,16 @@
                   </table>
                 </div>
                 <div id="perizinan-siswa-empty" class="hidden p-14 text-center text-gray-400">
-                  <div class="w-16 h-16 bg-[#e8ecf4] rounded-full flex items-center justify-center mx-auto mb-4 text-[#1b2a4a] text-2xl"><i class="fas fa-clipboard-check"></i></div>
+                  <div class="w-16 h-16 bg-[#e8f1e9] rounded-full flex items-center justify-center mx-auto mb-4 text-[#434343] text-2xl"><i class="fas fa-clipboard-check"></i></div>
                   <p class="text-base font-bold text-gray-700 mb-1">Belum ada pengajuan</p>
                   <p class="text-xs text-gray-500">Klik tombol "Ajukan Izin / Sakit" untuk membuat pengajuan baru</p>
+                </div>
+                <div id="footer-perizinan-siswa" class="hidden p-4 border-t border-gray-100 bg-[#f5faf7]/30 flex justify-between items-center text-xs text-[#696969]">
+                  <span id="info-perizinan-siswa" class="font-medium"></span>
+                  <div class="flex gap-1.5">
+                    <button type="button" id="btn-prev-perizinan-siswa" onclick="pzChangePage('siswa', -1)" class="inline-flex items-center gap-1 bg-white border border-[#d4e4d7] hover:bg-[#f5faf7] text-[#313131] px-3 py-1.5 rounded-xl text-xs font-bold transition disabled:opacity-40"><i class="fas fa-chevron-left text-[9px]"></i> Prev</button>
+                    <button type="button" id="btn-next-perizinan-siswa" onclick="pzChangePage('siswa', 1)" class="inline-flex items-center gap-1 bg-white border border-[#d4e4d7] hover:bg-[#f5faf7] text-[#313131] px-3 py-1.5 rounded-xl text-xs font-bold transition disabled:opacity-40">Next <i class="fas fa-chevron-right text-[9px]"></i></button>
+                  </div>
                 </div>
               </div>
 

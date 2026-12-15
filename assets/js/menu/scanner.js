@@ -1,16 +1,30 @@
-async function loadQRCodeSiswa(nisnParam, namaParam, kelasParam) {
-    await ensureLib('qrcodejs');
+function loadQRCodeSiswa(nisnParam, namaParam, kelasParam) {
     if (typeof stopAndBack === "function") stopAndBack(false);
     // PERBAIKAN: fallback ke currentUser.username (untuk role siswa, username = NISN)
     let rawNisn = nisnParam || (currentUser ? (currentUser.nisn || currentUser.username) : "");
     const namaSiswa = namaParam || (currentUser ? currentUser.nama : "Siswa");
-    const kelasSiswa = kelasParam || (currentUser ? currentUser.kelas : "X");
+    const kelasSiswa = kelasParam || currentUser?.kelas || '-';
     let cleanNisn = rawNisn ? String(rawNisn).replace(/[^a-zA-Z0-9]/g, "").trim() : "";
     const isSiswaRole = currentUser && currentUser.role === 'siswa';
     const isAlumniRole = currentUser && currentUser.role === 'alumni';
-    let dataSiswa = { ...(currentUser && (currentUser.role === 'siswa' || currentUser.role === 'alumni') ? currentUser : {}) };
+    const ownCard = isSiswaRole || isAlumniRole;
+    const cardView = document.getElementById('view-kartu-siswa');
+    const cardContainer = document.getElementById('kartuSiswaContainer');
+    let loadingCard = null;
+    let dataSiswa = { ...(ownCard ? currentUser : {}) };
+    if (ownCard) {
+        setActiveMenu('Kartu Saya');
+        showView('view-kartu-siswa');
+        loadingCard = document.createElement('p');
+        loadingCard.setAttribute('role', 'status');
+        loadingCard.className = 'text-sm text-gray-500';
+        loadingCard.textContent = 'Memuat kartu…';
+        cardContainer.replaceChildren(loadingCard);
+    }
 
-    function buildAndShowModal() {
+    function tampilkanKartu() {
+        if (ownCard && (!cardView.classList.contains('active') || loadingCard.parentNode !== cardContainer)) return;
+        window._activeKartuSiswaNisn = cleanNisn;
         const tglLahirSiswa = dataSiswa.tanggalLahir
             ? (() => { try {
                 const t = new Date(dataSiswa.tanggalLahir);
@@ -19,39 +33,40 @@ async function loadQRCodeSiswa(nisnParam, namaParam, kelasParam) {
               } catch(e) { return dataSiswa.tanggalLahir; } })()
             : '-';
         const fotoSiswa = dataSiswa.foto || null;
-        const alamatSiswa = dataSiswa.alamat || '';
+        const birthDetails = [dataSiswa.tempatLahir, tglLahirSiswa === '-' ? '' : tglLahirSiswa].filter(Boolean).join(', ') || '-';
+        const alamatKartu = `<div class="kartu-alamat">
+            <p class="text-[8px] font-bold text-gray-400 dark:text-slate-500 uppercase tracking-wider">Alamat</p>
+            <p class="kartu-tgl-val">${escapeHtml(dataSiswa.alamat || '—')}</p>
+        </div>`;
         const fotoHtml = fotoSiswa
-            ? `<div class="w-full h-full cursor-pointer" onclick="document.getElementById('fotoSiswaInput').click()">
-                 <img src="${fotoSiswa}" class="kartu-foto" alt="Foto siswa">
-               </div>`
-            : `<button type="button" onclick="document.getElementById('fotoSiswaInput').click()" class="kartu-avatar w-full h-full flex items-center justify-center bg-gray-100 hover:bg-gray-200 transition">
-                 <i class="fas fa-camera text-gray-400 text-2xl"></i>
+            ? `<button type="button" class="w-full h-full cursor-pointer" aria-label="Ganti foto siswa" onclick="document.getElementById('fotoSiswaInput').click()">
+                 <img src="${escapeHtml(fotoSiswa)}" class="kartu-foto" alt="Foto siswa">
+               </button>`
+            : `<button type="button" aria-label="Tambahkan foto siswa" onclick="document.getElementById('fotoSiswaInput').click()" class="kartu-avatar w-full h-full flex items-center justify-center bg-gray-100 hover:bg-gray-200 transition cursor-pointer">
+                 <i class="fas fa-camera text-gray-400 text-2xl" aria-hidden="true"></i>
                </button>`;
+        const tombolCetak = `
+            <button type="button" onclick="window.print()" class="bg-[#14532d] text-white px-5 py-2.5 rounded-lg font-bold text-xs shadow hover:bg-[#123c25] transition inline-flex items-center justify-center gap-1.5">
+                <i class="fas fa-print text-xs" aria-hidden="true"></i> Cetak
+            </button>`;
 
         const content = `
-            <div class="bg-gradient-to-r from-[#1b2a4a] to-[#152238] px-4 py-3 text-white flex justify-between items-center shrink-0">
-                <h3 class="text-base font-bold tracking-tight">Kartu Absensi Siswa</h3>
+            ${ownCard ? '' : `<div class="bg-gradient-to-r from-[#14532d] to-[#123c25] px-4 py-3 text-white flex justify-between items-center shrink-0">
+                <h3 class="text-base font-bold tracking-tight">Kartu Pelajar</h3>
 
                 <button onclick="closeModal()" class="bg-white/10 hover:bg-white/20 p-2 rounded-lg transition text-white">
                     <i class="fas fa-times"></i>
                 </button>
-            </div>
-            <div class="p-3 sm:p-4">
-                <!-- Kartu landscape: rasio kartu pelajar 85.6 x 54 mm -->
-                <div class="kartu-landscape bg-white dark:bg-[#1a2233] rounded-2xl shadow-xl ring-1 ring-gray-100 dark:ring-white/10 overflow-hidden relative mx-auto" style="max-width: 600px;">
-                    <!-- Header biru (kiri-atas) -->
+            </div>`}
+            <div class="${ownCard ? 'kartu-front-wrap' : 'p-3 sm:p-4'}">
+                <div class="kartu-landscape ${ownCard ? 'kartu-saya-card' : ''} bg-white dark:bg-[#1b2920] rounded-2xl shadow-xl ring-1 ring-gray-100 dark:ring-white/10 overflow-hidden relative mx-auto">
                     <div class="kartu-header">
-                        <div class="flex items-center justify-between">
-                            <div class="flex items-center gap-2.5">
-                                <div class="w-8 h-8 rounded-lg bg-white/15 flex items-center justify-center ring-1 ring-white/25">
-                                    <i class="fas fa-school text-white text-sm"></i>
-                                </div>
-                                <div>
-                                    <h2 class="text-white font-black tracking-wide leading-none">KARTU ABSENSI</h2>
-                                    <p class="text-[9px] tracking-[0.25em] uppercase text-blue-200/80 mt-1">SIAKAD</p>
-                                </div>
+                        <div class="flex items-center gap-2.5 min-w-0">
+                            <img src="assets/img/logo-eduinsight-white.png?v=2" class="kartu-logo-madrasah" width="44" height="44" alt="Logo EduInsight">
+                            <div class="min-w-0">
+                                <h2 class="text-white font-black tracking-wide leading-none">KARTU PELAJAR</h2>
+                                <p class="kartu-nama-madrasah">EDUINSIGHT ACADEMY</p>
                             </div>
-                            <span class="text-[9px] font-bold text-blue-200/80 border border-white/20 bg-white/10 px-2 py-1 rounded-md uppercase tracking-wider">${kelasSiswa}</span>
                         </div>
                         <!-- strip dekoratif -->
                         <div class="absolute left-0 right-0 bottom-0 h-1 bg-gradient-to-r from-yellow-300 via-yellow-400 to-yellow-300"></div>
@@ -62,57 +77,83 @@ async function loadQRCodeSiswa(nisnParam, namaParam, kelasParam) {
                             <div class="kartu-foto-wrap relative">
                                 ${fotoHtml}
                             </div>
-                            <div class="flex-1 min-w-0">
+                            <div class="kartu-biodata flex-1 min-w-0">
                                 <p class="text-[9px] font-bold text-gray-400 dark:text-slate-500 uppercase tracking-wider mb-0.5">Nama Siswa</p>
-                                <h3 class="kartu-name truncate">${namaSiswa}</h3>
+                                <h3 class="kartu-name">${escapeHtml(namaSiswa)}</h3>
                                 <div class="kartu-id mt-1.5">
                                     <p class="text-[8px] font-bold text-gray-400 dark:text-slate-500 uppercase tracking-wider">Nomor Induk</p>
                                     <p class="kartu-nisn font-mono">${cleanNisn || '-'}</p>
                                 </div>
                                 <div class="kartu-tgl mt-1.5">
                                     <p class="text-[8px] font-bold text-gray-400 dark:text-slate-500 uppercase tracking-wider">Tempat, Tanggal Lahir</p>
-                                    <p class="kartu-tgl-val">${dataSiswa.tempatLahir ? dataSiswa.tempatLahir + ', ' : ''}${tglLahirSiswa}</p>
+                                    <p class="kartu-tgl-val">${escapeHtml(birthDetails)}</p>
                                 </div>
-                                ${alamatSiswa ? `<div class="kartu-asal mt-1.5 truncate"><i class="fas fa-map-marker-alt mr-1"></i>${alamatSiswa}</div>` : ''}
+                                <div class="kartu-identitas-meta mt-1.5">
+                                    <div>
+                                        <p class="text-[8px] font-bold text-gray-400 dark:text-slate-500 uppercase tracking-wider">Kelas</p>
+                                        <p class="kartu-tgl-val">${escapeHtml(dataSiswa.kelas || kelasSiswa)}</p>
+                                    </div>
+                                    <div>
+                                        <p class="text-[8px] font-bold text-gray-400 dark:text-slate-500 uppercase tracking-wider">Agama</p>
+                                        <p class="kartu-tgl-val">${escapeHtml(dataSiswa.agama || '—')}</p>
+                                    </div>
+                                    ${ownCard ? `<div>
+                                        <p class="text-[8px] font-bold text-gray-400 dark:text-slate-500 uppercase tracking-wider">Status</p>
+                                        <p class="kartu-tgl-val">${isAlumniRole ? 'Alumni' : 'Siswa aktif'}</p>
+                                    </div>` : ''}
+                                </div>
+                                ${ownCard ? '' : alamatKartu}
                             </div>
                         </div>
-                        <div class="kartu-qr-zone">
-                            <div id="myQrcode"></div>
+                        <div class="kartu-qr-zone kartu-qr-pelajar">
+                            <div id="myQrcode" role="status">Memuat QR…</div>
                         </div>
+                        ${ownCard ? alamatKartu : ''}
                     </div>
                     <input type="file" id="fotoSiswaInput" accept="image/jpeg,image/png,image/webp" class="hidden" onchange="uploadFotoProfilSiswa(this)">
                     <!-- Aksi -->
-                    <div class="p-3 bg-gray-50 dark:bg-[#141b2c] border-t border-gray-100 dark:border-white/10 flex gap-2">
-                        <button onclick="window.print()" class="flex-1 bg-[#1b2a4a] text-white py-2.5 rounded-lg font-bold text-xs shadow hover:bg-[#152238] transition flex items-center justify-center gap-1.5">
-                            <i class="fas fa-print text-xs"></i> Cetak
-                        </button>
+                    ${ownCard ? '' : `<div class="kartu-siswa-actions p-3 bg-gray-50 dark:bg-[#152019] border-t border-gray-100 dark:border-white/10 flex gap-2">
+                        ${tombolCetak}
                         <button onclick="closeModal()" class="flex-1 border border-gray-300 dark:border-white/15 text-gray-600 dark:text-slate-300 py-2.5 rounded-lg font-bold text-xs hover:bg-gray-100 dark:hover:bg-white/5 transition">
                             Tutup
                         </button>
-                    </div>
+                    </div>`}
                 </div>
             </div>
+            ${ownCard ? `
+                <div class="kartu-back">
+                    <div class="kartu-back-brand">
+                        <img src="assets/img/logo-eduinsight-nobg.png?v=2" width="100" height="100" alt="">
+                        <div class="kartu-back-wordmark">
+                            <strong>Kartu Pelajar</strong>
+                            <span>EDUINSIGHT ACADEMY</span>
+                        </div>
+                    </div>
+                </div>
+                <div class="kartu-siswa-actions kartu-saya-actions">${tombolCetak}</div>` : ''}
         `;
-        showModal(content, 'max-w-[520px]');
-        setTimeout(() => {
-            const qrElement = document.getElementById("myQrcode");
-            if (qrElement && cleanNisn) {
-                qrElement.innerHTML = "";
-                try {
-                    new QRCode(qrElement, {
-                        text: cleanNisn,
-                        width: 120,
-                        height: 120,
-                        colorDark: "#1f2937",
-                        colorLight: "#ffffff",
-                        correctLevel : QRCode.CorrectLevel.L
-                    });
-                } catch (e) {
-                    console.error("Gagal generate QR:", e);
-                    qrElement.innerHTML = "<span class='text-red-500 text-xs'>Error Data</span>";
-                }
-            }
-        }, 100);
+        if (ownCard) cardContainer.innerHTML = content;
+        else showModal(content, 'max-w-[520px]');
+        const qrElement = ownCard ? cardContainer.querySelector('#myQrcode') : document.getElementById('myQrcode');
+        if (!qrElement) return;
+        if (!cleanNisn) {
+            qrElement.textContent = 'NISN belum tersedia.';
+            return;
+        }
+        ensureLib('qrcodejs').then(() => {
+            if (!qrElement.isConnected) return;
+            qrElement.textContent = '';
+            new QRCode(qrElement, {
+                text: cleanNisn,
+                width: 120,
+                height: 120,
+                colorDark: "#243228",
+                colorLight: ownCard ? "rgba(0, 0, 0, 0)" : "#ffffff",
+                correctLevel: QRCode.CorrectLevel.L
+            });
+        }).catch(() => {
+            if (qrElement.isConnected) qrElement.textContent = 'QR belum bisa dimuat.';
+        });
     }
 
     if (!isSiswaRole && !isAlumniRole) {
@@ -125,9 +166,9 @@ async function loadQRCodeSiswa(nisnParam, namaParam, kelasParam) {
                         cleanNisn = String(dataSiswa.nisn).replace(/[^a-zA-Z0-9]/g, "").trim();
                     }
                 }
-                buildAndShowModal();
+                tampilkanKartu();
             })
-            .withFailureHandler(() => buildAndShowModal())
+            .withFailureHandler(tampilkanKartu)
             .getSiswaByNisn(cleanNisn);
     } else {
         // Siswa/alumni: fetch dari DB untuk dapat tanggal lahir, foto, alamat lengkap
@@ -143,55 +184,45 @@ async function loadQRCodeSiswa(nisnParam, namaParam, kelasParam) {
                         try { localStorage.setItem('absensiAppSession', JSON.stringify(currentUser)); } catch(e) {}
                     }
                 }
-                buildAndShowModal();
+                tampilkanKartu();
             })
-            .withFailureHandler(() => buildAndShowModal())
+            .withFailureHandler(tampilkanKartu)
             .getSiswaByNisn(cleanNisn);
     }
 }
 function uploadFotoProfilSiswa(input) {
     const file = input && input.files && input.files[0];
     if (!file) return;
-    const nisn = currentUser ? currentUser.nisn : '';
+    const nisn = (currentUser && (currentUser.role === 'siswa' || currentUser.role === 'alumni'))
+        ? (currentUser.nisn || currentUser.username || '')
+        : (window._activeKartuSiswaNisn || (currentUser ? (currentUser.nisn || currentUser.username || '') : ''));
     if (!nisn) { showAlert('error', 'NISN tidak ditemukan'); return; }
-    // Resize ke rasio 3x4 (300x400) lewat canvas supaya hemat & rapi
-    const reader = new FileReader();
-    reader.onload = function(e) {
-        const img = new Image();
-        img.onload = function() {
-            const canvas = document.createElement('canvas');
-            const targetW = 300, targetH = 400;
-            const scale = Math.max(targetW / img.width, targetH / img.height);
-            const sw = targetW / scale, sh = targetH / scale;
-            canvas.width = targetW; canvas.height = targetH;
-            const ctx = canvas.getContext('2d');
-            ctx.fillStyle = '#ffffff';
-            ctx.fillRect(0, 0, targetW, targetH);
-            ctx.drawImage(img, (img.width - sw) / 2, (img.height - sh) / 2, sw, sh, 0, 0, targetW, targetH);
-            const fotoBase64 = canvas.toDataURL('image/jpeg', 0.85);
-            showLoading();
-            siakadRun
-                .withSuccessHandler(res => {
-                    hideLoading();
-                    if (res && res.success) {
-                        currentUser.foto = fotoBase64;
+    compressFotoKartu(file, function(fotoBase64) {
+        showLoading();
+        siakadRun
+            .withSuccessHandler(res => {
+                hideLoading();
+                if (res && res.success) {
+                    const savedFoto = res.foto || fotoBase64;
+                    if (currentUser && (currentUser.role === 'siswa' || currentUser.role === 'alumni')) {
+                        currentUser.foto = savedFoto;
                         try { localStorage.setItem('absensiAppSession', JSON.stringify(currentUser)); } catch(e) {}
-                        showAlert('success', 'Foto profil diperbarui!');
-                        loadQRCodeSiswa(nisn, currentUser.nama, currentUser.kelas);
-                    } else {
-                        showAlert('error', (res && res.message) || 'Gagal simpan foto');
                     }
-                })
-                .withFailureHandler(err => {
-                    hideLoading();
-                    showAlert('error', 'Gagal simpan foto: ' + (err && err.message ? err.message : ''));
-                })
-                .updateFotoSiswa(nisn, fotoBase64);
-        };
-        img.onerror = function() { showAlert('error', 'File gambar tidak valid'); };
-        img.src = e.target.result;
-    };
-    reader.readAsDataURL(file);
+                    showAlert('success', 'Foto profil diperbarui!');
+                    loadQRCodeSiswa(nisn, currentUser ? currentUser.nama : '', currentUser ? currentUser.kelas : '');
+                } else {
+                    showAlert('error', (res && res.message) || 'Gagal simpan foto');
+                }
+            })
+            .withFailureHandler(err => {
+                hideLoading();
+                showAlert('error', 'Gagal simpan foto: ' + (err && err.message ? err.message : ''));
+            })
+            .updateFotoSiswa(nisn, fotoBase64);
+    }, function(msg) {
+        showAlert('error', msg);
+    });
+    input.value = '';
 }
 async function loadQRCodeGuru(nipParam, namaParam, jabatanParam) {
     await ensureLib('qrcodejs');
@@ -201,7 +232,7 @@ async function loadQRCodeGuru(nipParam, namaParam, jabatanParam) {
     let cleanNip = String(nipParam || '').replace(/[^a-zA-Z0-9]/g, "").trim();
 
     const content = `
-        <div class="bg-gradient-to-r from-[#1b2a4a] to-[#152238] px-4 py-3 text-white flex justify-between items-center shrink-0">
+        <div class="bg-gradient-to-r from-[#14532d] to-[#123c25] px-4 py-3 text-white flex justify-between items-center shrink-0">
             <h3 class="text-base font-bold tracking-tight">Kartu Absensi Guru</h3>
             <button onclick="closeModal()" class="bg-white/10 hover:bg-white/20 p-2 rounded-lg transition text-white">
                 <i class="fas fa-times"></i>
@@ -209,7 +240,7 @@ async function loadQRCodeGuru(nipParam, namaParam, jabatanParam) {
         </div>
         <div class="p-4">
             <!-- Kartu landscape: rasio kartu pelajar 85.6 x 54 mm -->
-            <div class="kartu-landscape bg-white dark:bg-[#1a2233] rounded-2xl shadow-xl ring-1 ring-gray-100 dark:ring-white/10 overflow-hidden relative mx-auto" style="max-width: 600px;">
+            <div class="kartu-landscape bg-white dark:bg-[#1b2920] rounded-2xl shadow-xl ring-1 ring-gray-100 dark:ring-white/10 overflow-hidden relative mx-auto" style="max-width: 600px;">
                 <!-- Header biru (kiri-atas) -->
                 <div class="kartu-header">
                     <div class="flex items-center justify-between">
@@ -247,8 +278,8 @@ async function loadQRCodeGuru(nipParam, namaParam, jabatanParam) {
                     </div>
                 </div>
                 <!-- Aksi -->
-                <div class="p-3 bg-gray-50 dark:bg-[#141b2c] border-t border-gray-100 dark:border-white/10 flex gap-2">
-                    <button onclick="window.print()" class="flex-1 bg-[#1b2a4a] text-white py-2.5 rounded-lg font-bold text-xs shadow hover:bg-[#152238] transition flex items-center justify-center gap-1.5">
+                <div class="p-3 bg-gray-50 dark:bg-[#152019] border-t border-gray-100 dark:border-white/10 flex gap-2">
+                    <button onclick="window.print()" class="flex-1 bg-[#14532d] text-white py-2.5 rounded-lg font-bold text-xs shadow hover:bg-[#123c25] transition flex items-center justify-center gap-1.5">
                         <i class="fas fa-print text-xs"></i> Cetak
                     </button>
                     <button onclick="closeModal()" class="flex-1 border border-gray-300 dark:border-white/15 text-gray-600 dark:text-slate-300 py-2.5 rounded-lg font-bold text-xs hover:bg-gray-100 dark:hover:bg-white/5 transition">
@@ -269,7 +300,7 @@ async function loadQRCodeGuru(nipParam, namaParam, jabatanParam) {
                     text: cleanNip,
                     width: 120,
                     height: 120,
-                    colorDark: "#1f2937",
+                    colorDark: "#243228",
                     colorLight: "#ffffff",
                     correctLevel : QRCode.CorrectLevel.L
                 });
@@ -320,10 +351,10 @@ function renderMapelPicker(hari) {
         </div>`;
     jadwalMapelHariIni.forEach((m, i) => {
         html += `<button onclick="pilihMapel(${i})" id="btnMapel_${i}"
-            class="w-full text-left px-3 py-2.5 rounded-xl border border-gray-200 hover:border-blue-300 hover:bg-[#e8ecf4] transition group mapel-btn">
+            class="w-full text-left px-3 py-2.5 rounded-xl border border-gray-200 hover:border-blue-300 hover:bg-[#e8f1e9] transition group mapel-btn">
             <div class="flex items-center justify-between">
-                <span class="text-xs font-bold text-gray-800 group-hover:text-[#152238]">${m.mapel}</span>
-                <span class="text-[10px] font-mono bg-gray-100 group-hover:bg-[#d0d8e8] text-gray-500 group-hover:text-[#1b2a4a] px-2 py-0.5 rounded-full">${m.jam_mulai} - ${m.jam_selesai}</span>
+                <span class="text-xs font-bold text-gray-800 group-hover:text-[#313131]">${m.mapel}</span>
+                <span class="text-[10px] font-mono bg-gray-100 group-hover:bg-[#d4e4d7] text-gray-500 group-hover:text-[#434343] px-2 py-0.5 rounded-full">${m.jam_mulai} - ${m.jam_selesai}</span>
             </div>
             ${m.pengajar ? `<div class="text-[10px] text-gray-400 mt-0.5">${m.pengajar}</div>` : ''}
         </button>`;
@@ -342,8 +373,8 @@ function pilihMapel(idx) {
             html: `Antrian <b>${scanLiveCount} siswa</b> untuk mapel <b>${mapelDipilih.mapel}</b> akan dihapus. Pastikan sudah dikirim terlebih dahulu.`,
             icon: 'warning',
             showCancelButton: true,
-            confirmButtonColor: '#2563eb',
-            cancelButtonColor: '#3d5478',
+            confirmButtonColor: '#176b3a',
+            cancelButtonColor: '#496c54',
             confirmButtonText: 'Ya, Ganti',
             cancelButtonText: 'Batal'
         }).then(res => {
@@ -360,9 +391,9 @@ function _terapkanPilihMapel(idx, mapelBaru) {
     mapelDipilih = mapelBaru;
     document.querySelectorAll('.mapel-btn').forEach((b, i) => {
         if (i === idx) {
-            b.className = b.className.replace('border-gray-200', 'border-blue-400 bg-[#e8ecf4]');
+            b.className = b.className.replace('border-gray-200', 'border-blue-400 bg-[#e8f1e9]');
         } else {
-            b.className = b.className.replace('border-blue-400 bg-[#e8ecf4]', 'border-gray-200');
+            b.className = b.className.replace('border-blue-400 bg-[#e8f1e9]', 'border-gray-200');
         }
     });
     updateScannerHeader(mapelDipilih);
@@ -404,16 +435,16 @@ function loadScanAbsensi() {
                 onclick="loadScanQR('siswa')"
                 class="flex items-center gap-1.5 px-4 py-1.5 rounded-full text-sm font-semibold border transition-all duration-150
                     ${activeMode === 'siswa'
-                        ? 'bg-[#1b2a4a] text-white border-blue-600 shadow'
-                        : 'bg-white text-gray-600 border-gray-300 hover:border-blue-400 hover:text-[#1b2a4a]'}">
+                        ? 'bg-[#14532d] text-white border-blue-600 shadow'
+                        : 'bg-white text-gray-600 border-gray-300 hover:border-blue-400 hover:text-[#434343]'}">
                 <i class="fas fa-user-graduate text-xs"></i> Siswa
             </button>
             <button id="scanQRBtnGuru"
                 onclick="loadScanQR('guru')"
                 class="flex items-center gap-1.5 px-4 py-1.5 rounded-full text-sm font-semibold border transition-all duration-150
                     ${activeMode === 'guru'
-                        ? 'bg-[#1b2a4a] text-white border-blue-600 shadow'
-                        : 'bg-white text-gray-600 border-gray-300 hover:border-blue-400 hover:text-[#1b2a4a]'}">
+                        ? 'bg-[#14532d] text-white border-blue-600 shadow'
+                        : 'bg-white text-gray-600 border-gray-300 hover:border-blue-400 hover:text-[#434343]'}">
                 <i class="fas fa-chalkboard-teacher text-xs"></i> Guru
             </button>
         `;
@@ -466,7 +497,7 @@ function loadScanAbsensi() {
                             siswaLocalCacheLoaded = true;
                             if (cacheStatus) {
                                 cacheStatus.innerHTML = '<i class="fas fa-circle-check mr-1"></i> ' + res.data.length + ' siswa siap discan';
-                                cacheStatus.className = 'text-xs text-[#1b2a4a]';
+                                cacheStatus.className = 'text-xs text-[#434343]';
                                 setTimeout(() => cacheStatus.classList.add('hidden'), 3000);
                             }
                         }
@@ -521,29 +552,6 @@ function loadScanAbsensi() {
         if (scanMode === 'guru') onScanSuccessGuru(text);
         else if (scanMode === 'daftar-hadir') {
             dhOnScanResult(text);
-            if (cameraPopup && !cameraPopup.closed) {
-                const key = String(text).replace(/[^a-zA-Z0-9]/g,'').trim();
-                // PERBAIKAN: overlay feedback kamera sebelumnya SELALU mencocokkan
-                // hasil scan ke daftar siswa (dhStudents), walaupun tab yang aktif
-                // adalah "Guru" — sehingga scan QR guru yang valid & tersimpan tetap
-                // ditampilkan sebagai "Id Tidak Dikenal" di popup kamera.
-                if (typeof dhModeFilter !== 'undefined' && dhModeFilter === 'guru') {
-                    const guru = (Array.isArray(dhGuruList) ? dhGuruList : [])
-                        .find(g => String(g.nip || '').replace(/[^a-zA-Z0-9]/g,'').trim() === key);
-                    if (guru) {
-                        _sendCameraFeedback('SCAN_SUCCESS', guru.nama, guru.jabatan || '');
-                    } else {
-                        _sendCameraFeedback('SCAN_ERROR', 'NIP Tidak Dikenal', 'NIP tidak terdaftar sebagai guru');
-                    }
-                } else {
-                    const siswa = dhStudents.find(s => s.nisn === key);
-                    if (siswa) {
-                        _sendCameraFeedback('SCAN_SUCCESS', siswa.nama, '');
-                    } else {
-                        _sendCameraFeedback('SCAN_ERROR', 'Id Tidak Dikenal', 'Id tidak ada di kelas ini');
-                    }
-                }
-            }
         }
         else onScanSuccess(text);
     }
@@ -582,7 +590,7 @@ function loadScanAbsensi() {
         await ensureLib('html5qrcode');
         scanMode = 'siswa';
         const resDiv = document.getElementById('fileResult');
-        resDiv.innerHTML = `<div class="text-center text-[#1b2a4a] text-sm py-3 animate-pulse"><i class="fas fa-circle-notch fa-spin mr-2"></i>Memindai QR...</div>`;
+        resDiv.innerHTML = `<div class="text-center text-[#434343] text-sm py-3 animate-pulse"><i class="fas fa-circle-notch fa-spin mr-2"></i>Memindai QR...</div>`;
         Html5Qrcode.scanFile(input.files[0], true)
             .then(decodedText => { resDiv.innerHTML = ''; onScanSuccess(decodedText); })
             .catch(() => { resDiv.innerHTML = `<div class="bg-red-50 text-red-600 p-3 rounded-xl border border-red-100 text-xs text-center">QR tidak terdeteksi. Coba foto lebih dekat.</div>`; });
@@ -604,7 +612,7 @@ function onScanSuccess(decodedText) {
             icon: 'warning',
             title: 'Pilih Mapel Dulu!',
             text: 'Silakan pilih mata pelajaran yang sedang berlangsung sebelum melakukan scan absensi.',
-            confirmButtonColor: '#2563eb'
+            confirmButtonColor: '#176b3a'
         });
         return;
     }
@@ -678,7 +686,7 @@ function onScanSuccess(decodedText) {
                 ${namaMapelScan ? `<div class="text-[10px] text-blue-500 font-semibold mt-0.5"><i class="fas fa-book-open mr-1"></i>${namaMapelScan} <span class="text-gray-400 font-mono">${jamMapelInfo}</span></div>` : ''}
             </td>
             <td class="px-3 py-3 text-center">
-                <span class="bg-[#e8ecf4] text-[#1b2a4a] px-2 py-0.5 rounded text-[10px] font-bold border border-blue-100">${siswa.kelas}</span>
+                <span class="bg-[#e8f1e9] text-[#434343] px-2 py-0.5 rounded text-[10px] font-bold border border-blue-100">${siswa.kelas}</span>
             </td>
             <td class="px-3 py-3 text-center text-xs font-mono text-gray-600">${jamScan}</td>
             <td class="px-3 py-3 text-center">
@@ -723,7 +731,7 @@ function onScanSuccess(decodedText) {
         if (siapKirim) {
             btn.disabled = false;
             btn.style.pointerEvents = '';
-            btn.className = 'w-full py-4 rounded-xl font-bold text-sm transition flex items-center justify-center gap-2 bg-[#1b2a4a] hover:bg-[#152238] active:scale-95 text-white shadow-md shadow-blue-200';
+            btn.className = 'w-full py-4 rounded-xl font-bold text-sm transition flex items-center justify-center gap-2 bg-[#14532d] hover:bg-[#123c25] active:scale-95 text-white shadow-md shadow-blue-200';
             label.textContent = `Kirim Absensi ${mapelDipilih.mapel} (${scanLiveCount} Siswa)`;
         } else if (scanLiveCount > 0 && !mapelDipilih) {
             btn.disabled = true;
@@ -744,7 +752,7 @@ function onScanSuccess(decodedText) {
                 icon: 'warning',
                 title: 'Pilih Mapel Dulu!',
                 text: 'Absensi harus dikaitkan dengan mata pelajaran. Pilih mapel yang sedang berlangsung.',
-                confirmButtonColor: '#2563eb'
+                confirmButtonColor: '#176b3a'
             });
             return;
         }
@@ -754,14 +762,14 @@ function onScanSuccess(decodedText) {
         const myKelas = currentUser ? currentUser.kelas : '';
         const namaMapel = mapelDipilih.mapel;
         const jamMapel  = { jam_mulai: mapelDipilih.jam_mulai, jam_selesai: mapelDipilih.jam_selesai };
-        const mapelInfo = `<div class="mt-1 text-xs text-[#1b2a4a] font-semibold"><i class="fas fa-book-open mr-1"></i>${namaMapel} (${mapelDipilih.jam_mulai} - ${mapelDipilih.jam_selesai})</div>`;
+        const mapelInfo = `<div class="mt-1 text-xs text-[#434343] font-semibold"><i class="fas fa-book-open mr-1"></i>${namaMapel} (${mapelDipilih.jam_mulai} - ${mapelDipilih.jam_selesai})</div>`;
         Swal.fire({
             title: `Kirim ${nisnList.length} Absensi?`,
-            html: `<p style="color:#5b7aaa;font-size:13px">Data akan dikirim sekaligus ke server dan dicatat secara permanen.</p>${mapelInfo}`,
+            html: `<p style="color:#696969;font-size:13px">Data akan dikirim sekaligus ke server dan dicatat secara permanen.</p>${mapelInfo}`,
             icon: 'question',
             showCancelButton: true,
-            confirmButtonColor: '#2563eb',
-            cancelButtonColor: '#3d5478',
+            confirmButtonColor: '#176b3a',
+            cancelButtonColor: '#496c54',
             confirmButtonText: '\u2713 Ya, Kirim Sekarang',
             cancelButtonText: 'Batal'
         }).then(res => {
@@ -793,10 +801,10 @@ function onScanSuccess(decodedText) {
                 <div class="flex-1 text-left">
                     <span class="font-semibold text-xs text-gray-800">${r.nama}</span>
                     <span class="text-[10px] text-gray-400"> (${r.kelas})</span>
-                    ${r.mapel ? `<span class="ml-1 text-[10px] bg-[#e8ecf4] text-[#1b2a4a] px-1.5 py-0.5 rounded font-semibold">${r.mapel}</span>` : ''}
+                    ${r.mapel ? `<span class="ml-1 text-[10px] bg-[#e8f1e9] text-[#434343] px-1.5 py-0.5 rounded font-semibold">${r.mapel}</span>` : ''}
                 </div>
                 <span class="text-[10px] text-gray-400 font-mono">${r.jamDatang || r.jamPulang || ''}</span>
-                <span class="text-[10px] px-1.5 py-0.5 rounded ${r.type==='datang' ? 'bg-[#d0d8e8] text-[#152238]' : 'bg-[#d0d8e8] text-[#152238]'}">${r.type==='datang' ? 'Masuk' : 'Pulang'}</span>
+                <span class="text-[10px] px-1.5 py-0.5 rounded ${r.type==='datang' ? 'bg-[#d4e4d7] text-[#313131]' : 'bg-[#d4e4d7] text-[#313131]'}">${r.type==='datang' ? 'Masuk' : 'Pulang'}</span>
             </div>`
         ).join('');
         const gagalHtml = gagal.length > 0 ? `
@@ -808,7 +816,7 @@ function onScanSuccess(decodedText) {
             title: `<span style="font-size:18px">\u2705 Absensi Tersimpan</span>`,
             html: `
                 <div style="text-align:center;margin-bottom:12px">
-                    <span style="font-size:13px;color:#5b7aaa">${berhasil.length} dari ${results.length} data berhasil disimpan</span>
+                    <span style="font-size:13px;color:#696969">${berhasil.length} dari ${results.length} data berhasil disimpan</span>
                 </div>
                 <div style="max-height:300px;overflow-y:auto;text-align:left;padding:0 4px">
                     ${berhasilHtml}
@@ -816,7 +824,7 @@ function onScanSuccess(decodedText) {
                 ${gagalHtml}`,
             icon: berhasil.length === results.length ? 'success' : 'warning',
             confirmButtonText: 'Tutup',
-            confirmButtonColor: '#111827',
+            confirmButtonColor: '#17211b',
         });
     }
     function highlightScanRow(tr, wrapper) {
@@ -881,7 +889,7 @@ function onScanSuccess(decodedText) {
                         guruLocalCacheLoaded = true;
                         if (cacheStatus) {
                             cacheStatus.innerHTML = '<i class="fas fa-circle-check mr-1"></i> ' + res.data.length + ' guru siap discan';
-                            cacheStatus.className = 'text-xs text-[#1b2a4a]';
+                            cacheStatus.className = 'text-xs text-[#434343]';
                             setTimeout(() => cacheStatus.classList.add('hidden'), 3000);
                         }
                     }
@@ -907,7 +915,7 @@ function onScanSuccess(decodedText) {
         await ensureLib('html5qrcode');
         scanMode = 'guru';
         const resDiv = document.getElementById('fileResultGuru');
-        if (resDiv) resDiv.innerHTML = `<div class="text-center text-[#1b2a4a] text-sm py-3 animate-pulse"><i class="fas fa-circle-notch fa-spin mr-2"></i>Memindai QR...</div>`;
+        if (resDiv) resDiv.innerHTML = `<div class="text-center text-[#434343] text-sm py-3 animate-pulse"><i class="fas fa-circle-notch fa-spin mr-2"></i>Memindai QR...</div>`;
         Html5Qrcode.scanFile(input.files[0], true)
             .then(decodedText => { if (resDiv) resDiv.innerHTML = ''; onScanSuccessGuru(decodedText); })
             .catch(() => { if (resDiv) resDiv.innerHTML = `<div class="bg-red-50 text-red-600 p-3 rounded-xl border border-red-100 text-xs text-center">QR tidak terdeteksi. Coba foto lebih dekat.</div>`; });
@@ -939,35 +947,52 @@ function onScanSuccess(decodedText) {
         const jabatanHint = (guruLocalCacheLoaded && guruLocalCache[key]) ? guruLocalCache[key].jabatan : null;
         const tr = addScanRowGuru(key, namaHint, jabatanHint, 'saving');
         scanLiveMapGuru[key] = tr;
-        runScanAbsensiGuru(key, tr, undefined);
+        runScanAbsensiGuru(key, tr);
     }
-    function runScanAbsensiGuru(key, tr, mapel) {
+    function runScanAbsensiGuru(key, tr) {
+        const send = (lat = null, lng = null) => {
+            siakadRun
+                .withSuccessHandler(result => {
+                    isScanning = false;
+                    if (result && result.needMapelPicker) {
+                        showMapelPickerGuru(tr, key, result.mapelList || []);
+                        return;
+                    }
+                    updateScanRowGuruResult(tr, result);
+                    if (result.success) { siakadBeep('success'); siakadVibrate(120); } else { siakadBeep('error'); }
+                    if (cameraPopup && !cameraPopup.closed) {
+                        if (result.success) {
+                            _sendCameraFeedback('SCAN_SUCCESS', result.nama, result.jabatan || '');
+                        } else {
+                            _sendCameraFeedback('SCAN_ERROR', 'Id Tidak Dikenal', result.message || 'Tidak ditemukan');
+                        }
+                    }
+                })
+                .withFailureHandler(err => {
+                    isScanning = false;
+                    siakadBeep('error');
+                    updateScanRowGuruResult(tr, { success: false, message: 'Error: ' + (err.message || String(err)) });
+                    {
+                        _sendCameraFeedback('SCAN_ERROR', 'Error Server', 'Error server');
+                    }
+                })
+                .scanAbsensiGuru(key, lat, lng);
+        };
         siakadRun
             .withSuccessHandler(result => {
-                isScanning = false;
-                if (result && result.needMapelPicker) {
-                    showMapelPickerGuru(tr, key, result.mapelList || []);
+                const cfg = result.config || result.data || {};
+                if ((cfg.gps_radius_enabled !== '1' && cfg.gps_radius_enabled !== true) || !navigator.geolocation) {
+                    send();
                     return;
                 }
-                updateScanRowGuruResult(tr, result);
-                if (result.success) { siakadBeep('success'); siakadVibrate(120); } else { siakadBeep('error'); }
-                if (cameraPopup && !cameraPopup.closed) {
-                    if (result.success) {
-                        _sendCameraFeedback('SCAN_SUCCESS', result.nama, result.jabatan || '');
-                    } else {
-                        _sendCameraFeedback('SCAN_ERROR', 'Id Tidak Dikenal', result.message || 'Tidak ditemukan');
-                    }
-                }
+                navigator.geolocation.getCurrentPosition(
+                    ({ coords }) => send(coords.latitude, coords.longitude),
+                    () => send(),
+                    { enableHighAccuracy: true, maximumAge: 5000, timeout: 8000 }
+                );
             })
-            .withFailureHandler(err => {
-                isScanning = false;
-                siakadBeep('error');
-                updateScanRowGuruResult(tr, { success: false, message: 'Error: ' + (err.message || String(err)) });
-                {
-                    _sendCameraFeedback('SCAN_ERROR', 'Error Server', 'Error server');
-                }
-            })
-            .scanAbsensiGuru(key, mapel);
+            .withFailureHandler(() => send())
+            .getAppConfig();
     }
     function showMapelPickerGuru(tr, key, mapelList) {
         if (!tr) return;
@@ -975,7 +1000,7 @@ function onScanSuccess(decodedText) {
         const statusTd = tr.children[5];
         if (mapelTd) {
             mapelTd.innerHTML = mapelList.map(m =>
-                `<button onclick="pilihMapelGuru('${key}', '${String(m).replace(/'/g, "\\'")}', this)" class="block w-full mb-1 last:mb-0 px-2 py-1 bg-[#e8ecf4] hover:bg-[#d0d8e8] text-[#152238] rounded text-[10px] font-bold border border-blue-100">${m}</button>`
+                `<button onclick="pilihMapelGuru('${key}', '${String(m).replace(/'/g, "\\'")}', this)" class="block w-full mb-1 last:mb-0 px-2 py-1 bg-[#e8f1e9] hover:bg-[#d4e4d7] text-[#313131] rounded text-[10px] font-bold border border-blue-100">${m}</button>`
             ).join('');
         }
         if (statusTd) {
@@ -988,7 +1013,7 @@ function onScanSuccess(decodedText) {
         const mapelTd = tr.children[3];
         if (mapelTd) mapelTd.innerHTML = `<span class="inline-flex items-center gap-1 text-[10px] font-bold text-blue-500"><i class="fas fa-circle-notch fa-spin"></i> Menyimpan...</span>`;
         isScanning = true;
-        runScanAbsensiGuru(key, tr, mapel);
+        runScanAbsensiGuru(key, tr);
     }
     function addScanRowGuru(nip, namaHint, jabatanHint) {
         const tbody = document.getElementById('tbody-scan-live-guru');
@@ -1007,7 +1032,7 @@ function onScanSuccess(decodedText) {
                 <div class="text-[10px] text-gray-400 font-mono">${nip}</div>
             </td>
             <td class="px-3 py-3 text-center">
-                <span class="bg-[#e8ecf4] text-[#1b2a4a] px-2 py-0.5 rounded text-[10px] font-bold border border-blue-100">${jabatanHint || '-'}</span>
+                <span class="bg-[#e8f1e9] text-[#434343] px-2 py-0.5 rounded text-[10px] font-bold border border-blue-100">${jabatanHint || '-'}</span>
             </td>
             <td class="px-3 py-3 text-center text-xs text-gray-500">-</td>
             <td class="px-3 py-3 text-center text-xs font-mono text-gray-600">-</td>
@@ -1024,16 +1049,16 @@ function onScanSuccess(decodedText) {
     function updateScanRowGuruResult(tr, result) {
         if (!tr) return;
         const now = new Date();
-        const jamScan = now.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+        const jamScan = result?.waktu || now.toLocaleTimeString('id-ID', { timeZone: 'Asia/Jakarta', hour: '2-digit', minute: '2-digit', second: '2-digit' });
         if (result && result.success) {
             dhPlayBeep('success');
             const namaTd = tr.querySelector('td:nth-child(2) .font-bold');
             if (namaTd && result.nama) namaTd.textContent = result.nama;
             const jabatanTd = tr.querySelector('td:nth-child(3) span');
-            if (jabatanTd && result.jabatan) jabatanTd.textContent = result.jabatan;
+            if (jabatanTd && (result.jabatan || result.kelas)) jabatanTd.textContent = result.jabatan || result.kelas;
             tr.children[3].textContent = result.mapel || '-';
             tr.children[4].textContent = jamScan;
-            tr.children[5].innerHTML = `<span class="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded bg-[#d0d8e8] text-[#152238]"><i class="fas fa-circle-check"></i> Hadir tersimpan</span>`;
+            tr.children[5].innerHTML = `<span class="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded bg-[#d4e4d7] text-[#313131]"><i class="fas fa-circle-check"></i> ${result.scanType === 'pulang' ? 'Pulang' : 'Masuk'} tersimpan</span>`;
         } else {
             dhPlayBeep('error');
             tr.children[4].textContent = jamScan;

@@ -70,7 +70,7 @@ function switchRekapTab(tab) {
     const wrapJ = document.getElementById('wrapFilterJabatanRekap');
     const btnS = document.getElementById('tabRekapSiswa');
     const btnG = document.getElementById('tabRekapGuru');
-    const activeCls = 'px-4 py-2 rounded-lg text-xs font-bold transition bg-[#1b2a4a] text-white shadow-md';
+    const activeCls = 'px-4 py-2 rounded-lg text-xs font-bold transition bg-[#14532d] text-white shadow-md';
     const inactiveCls = 'px-4 py-2 rounded-lg text-xs font-bold transition bg-white text-gray-600 border border-gray-200 hover:bg-gray-50';
     const sudahMuat = !!window._rekapSudahMuatRk;
     if (tab === 'siswa') {
@@ -143,7 +143,7 @@ function renderRekapRows(pagedData, startIdx) {
     const badgeCls = function (st) {
         if (st === 'Hadir') return 'text-green-700 dark:text-green-300 font-bold';
         if (st === 'Alpa' || st === 'Alfa') return 'text-red-600 font-bold';
-        if (st === 'Izin') return 'text-[#1b2a4a] dark:text-blue-300 font-bold';
+        if (st === 'Izin') return 'text-[#434343] dark:text-blue-300 font-bold';
         if (st === 'Sakit') return 'text-yellow-600 font-bold';
         if (st === 'Terlambat') return 'text-orange-500 font-bold';
         return 'text-gray-500';
@@ -170,7 +170,7 @@ function renderRekapGuruRows(pagedData, startIdx) {
     const badgeCls = function (st) {
         if (st === 'Hadir') return 'text-green-700 dark:text-green-300 font-bold';
         if (st === 'Alpa' || st === 'Alfa') return 'text-red-600 font-bold';
-        if (st === 'Izin') return 'text-[#1b2a4a] dark:text-blue-300 font-bold';
+        if (st === 'Izin') return 'text-[#434343] dark:text-blue-300 font-bold';
         if (st === 'Sakit') return 'text-yellow-600 font-bold';
         if (st === 'Terlambat') return 'text-orange-500 font-bold';
         return 'text-gray-500';

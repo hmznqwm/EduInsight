@@ -12,27 +12,28 @@
       <div class="w-full sm:w-auto flex flex-col gap-2 sm:flex-row sm:items-center sm:flex-wrap sm:justify-end">
 
         <!-- Filter Kelas - full width di HP -->
-        <select id="filterKelasJadwal" class="w-full sm:w-auto bg-white border border-gray-200 text-gray-700 text-xs rounded-xl px-3 py-2 font-bold focus:ring-[#5b7aaa] shadow-sm cursor-pointer">
+        <select id="filterKelasJadwal" aria-label="Filter kelas jadwal" class="w-full sm:w-auto bg-white border border-gray-200 text-gray-700 text-xs rounded-xl px-3 py-2 font-bold focus:ring-[#4a7456] shadow-sm cursor-pointer">
           <option value="">Semua Kelas</option>
         </select>
 
+        <button type="button" class="selection-all-button selection-all-mobile" data-selection-for="checkAllJadwal" title="Pilih atau batalkan semua pada halaman ini" onclick="document.getElementById('checkAllJadwal').click()"><i class="fas fa-list-check" aria-hidden="true"></i> Pilih semua</button>
         <!-- Hapus Massal - full width saat muncul -->
-        <button id="btnBulkDeleteJadwal" onclick="bulkDeleteJadwal()" class="hidden w-full sm:w-auto bg-red-600 text-white px-3 py-2 rounded-xl text-xs font-bold shadow-sm hover:bg-red-700 transition flex items-center justify-center gap-1.5">
+        <button id="btnBulkDeleteJadwal" onclick="bulkDeleteJadwal()" class="hidden w-full sm:w-auto bg-red-600 text-white px-3 py-2 rounded-xl text-xs font-bold shadow-sm hover:bg-red-700 transition [&:not(.hidden)]:flex items-center justify-center gap-1.5">
           <i class="fas fa-trash-alt"></i> Hapus Massal (<span class="bulk-count">0</span>)
         </button>
 
         <!-- Template & Import: 2 kolom -->
         <div class="grid grid-cols-2 sm:flex sm:flex-row gap-2 w-full sm:w-auto">
           <button onclick="downloadTemplateJadwal()" class="flex items-center justify-center gap-1.5 bg-white hover:bg-gray-50 border border-gray-200 text-gray-700 px-3 py-2 rounded-xl text-xs font-bold transition shadow-sm whitespace-nowrap">
-            <i class="fas fa-download text-[#1b2a4a]"></i> Template
+            <i class="fas fa-download text-[#434343]"></i> Template
           </button>
           <button onclick="triggerImportJadwal()" class="flex items-center justify-center gap-1.5 bg-white hover:bg-gray-50 border border-gray-200 text-gray-700 px-3 py-2 rounded-xl text-xs font-bold transition shadow-sm whitespace-nowrap">
-            <i class="fas fa-file-excel text-[#1b2a4a]"></i> Import
+            <i class="fas fa-file-excel text-[#434343]"></i> Import
           </button>
           <input type="file" id="fileInputJadwal" accept=".xlsx, .xls, .csv" class="hidden" onchange="handleFileImportJadwal(this)" autocomplete="off">
 
           <!-- Tambah: full baris bawah di HP -->
-          <button onclick="openJadwalFormModal('add')" class="col-span-2 sm:col-span-1 flex items-center justify-center gap-1.5 bg-[#1b2a4a] hover:bg-[#152238] text-white px-3 py-2 rounded-xl text-xs font-bold transition shadow whitespace-nowrap">
+          <button onclick="openJadwalFormModal('add')" class="col-span-2 sm:col-span-1 flex items-center justify-center gap-1.5 bg-[#14532d] hover:bg-[#123c25] text-white px-3 py-2 rounded-xl text-xs font-bold transition shadow whitespace-nowrap">
             <i class="fas fa-plus"></i> Tambah
           </button>
         </div>
@@ -44,9 +45,8 @@
         <thead class="bg-gray-50 text-gray-500 text-[10px] uppercase font-semibold border-b border-gray-200">
           <tr>
             <th class="p-1.5 md:p-3 text-center w-8 md:w-10 hidden md:table-cell">
-              <input type="checkbox" id="checkAllJadwal" onchange="toggleSelectAllJadwal(this)" class="w-3.5 h-3.5 rounded border-gray-300 cursor-pointer accent-[#1b2a4a]" autocomplete="off">
-            </th>
-            <th class="p-1.5 md:p-3 text-center w-8 md:w-12">No</th>
+              <input type="checkbox" hidden tabindex="-1" id="checkAllJadwal" onchange="toggleSelectAllJadwal(this)" class="w-3.5 h-3.5 rounded border-gray-300 cursor-pointer accent-[#14532d]" autocomplete="off"></th>
+            <th class="p-1.5 md:p-3 text-center w-8 md:w-12"><span class="selection-table-heading">No<button type="button" class="selection-all-button" onclick="document.getElementById('checkAllJadwal').click()" title="Pilih atau batalkan semua pada halaman ini" aria-label="Pilih atau batalkan semua pada halaman ini"><i class="fas fa-list-check" aria-hidden="true"></i></button></span></th>
             <th class="p-1.5 md:p-3">Hari</th>
             <th class="p-1.5 md:p-3">Nama Mapel</th>
             <th class="p-1.5 md:p-3">Pengajar</th>
@@ -66,8 +66,19 @@
       </table>
     </div>
     <div id="jadwalMobileCards" class="p-3 space-y-2.5 bg-gray-50/50 dark:bg-gray-900/20"></div>
-    <div class="p-4 border-t border-gray-100 bg-gray-50/30 flex justify-between items-center text-xs text-gray-500">
+    <div id="footer-jadwal" class="p-4 border-t border-gray-100 bg-gray-50/30 flex justify-between items-center text-xs text-gray-500">
       <span id="info-jadwal"></span>
+      <div class="tbl-pagination-controls">
+        <select id="jadwalPageLimit" aria-label="Jumlah baris per halaman" onchange="handleJadwalLimit(this.value)" class="tbl-select">
+          <option value="10" selected>10</option>
+          <option value="25">25</option>
+          <option value="50">50</option>
+          <option value="100">100</option>
+          <option value="all">Semua</option>
+        </select>
+        <button type="button" onclick="changeJadwalPage(-1)" class="px-3 py-1 bg-white border border-gray-200 rounded hover:bg-gray-100 disabled:opacity-50 transition shadow-sm" id="btn-prev-jadwal">Prev</button>
+        <button type="button" onclick="changeJadwalPage(1)" class="px-3 py-1 bg-white border border-gray-200 rounded hover:bg-gray-100 disabled:opacity-50 transition shadow-sm" id="btn-next-jadwal">Next</button>
+      </div>
     </div>
   </div>
 </div>

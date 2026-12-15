@@ -3,10 +3,11 @@ switch ($action) {
         case 'getMonthlyReportData':
             // PERBAIKAN KEAMANAN: hanya user terautentikasi
             $sessRk = requireAuth($pdo, $input);
-            $bulan = intval($_GET['bulan'] ?? $input['bulan'] ?? $input['args'][1] ?? date('m'));
+            $reportNow = attendanceNow();
+            $bulan = intval($_GET['bulan'] ?? $input['bulan'] ?? $input['args'][1] ?? $reportNow->format('m'));
             if ($bulan < 1) $bulan = 1;
             if ($bulan > 12) $bulan = 12;
-            $tahun = intval($_GET['tahun'] ?? $input['tahun'] ?? $input['args'][2] ?? date('Y'));
+            $tahun = intval($_GET['tahun'] ?? $input['tahun'] ?? $input['args'][2] ?? $reportNow->format('Y'));
             $kelas = $_GET['kelas'] ?? $input['kelas'] ?? $input['args'][3] ?? null;
             $mapelFilterInput = $_GET['mapel'] ?? $input['mapel'] ?? $input['args'][4] ?? null;
             // Filter kelas KHUSUS tab guru (Rekapitulasi Bulanan → tab Guru):
@@ -47,11 +48,11 @@ switch ($action) {
             $numDays = date('t', strtotime(sprintf('%04d-%02d-01', $tahun, $bulan)));
             $startDate = sprintf('%04d-%02d-01', $tahun, $bulan);
             $endDate = sprintf('%04d-%02d-%02d', $tahun, $bulan, $numDays);
-            $today = date('Y-m-d');
+            $today = $reportNow->format('Y-m-d');
 
             // Fetch Hari Libur dari Database
             $hlStmt = $pdo->query("SELECT DATE_FORMAT(tanggal, '%Y-%m-%d') as tgl FROM hari_libur");
-            $hariLiburDb = $hlStmt->fetchAll(PDO::FETCH_COLUMN);
+            $hariLiburDb = array_fill_keys($hlStmt->fetchAll(PDO::FETCH_COLUMN), true);
 
             // Fetch Konfigurasi Rutinan (Minggu)
             $cfgStmt = $pdo->query("SELECT value_name FROM konfigurasi WHERE key_name = 'jadwal_harian'");
@@ -76,7 +77,7 @@ switch ($action) {
                 else $msStmt->execute();
                 while($mRow = $msStmt->fetchColumn()) {
                     $mTrim = trim($mRow);
-                    if ($mTrim !== '') $mapelSet[] = $mTrim;
+                    if ($mTrim !== '' && strcasecmp($mTrim, 'umum') !== 0) $mapelSet[] = $mTrim;
                 }
             } catch(Exception $e) {}
 
@@ -85,12 +86,12 @@ switch ($action) {
 
             // Batch Query Absensi Bulan Ini (Siswa)
             $sqlAbsen = $hasMapelCol
-                ? "SELECT nisn, nama, DATE_FORMAT(tanggal, '%Y-%m-%d') as tgl, status, mata_pelajaran FROM absensi WHERE tanggal BETWEEN ? AND ?"
-                : "SELECT nisn, nama, DATE_FORMAT(tanggal, '%Y-%m-%d') as tgl, status, '' as mata_pelajaran FROM absensi WHERE tanggal BETWEEN ? AND ?";
+                ? "SELECT nisn, nama, DATE_FORMAT(tanggal, '%Y-%m-%d') as tgl, status, mata_pelajaran, jam_datang, jam_pulang FROM absensi WHERE tanggal BETWEEN ? AND ?"
+                : "SELECT nisn, nama, DATE_FORMAT(tanggal, '%Y-%m-%d') as tgl, status, '' as mata_pelajaran, jam_datang, jam_pulang FROM absensi WHERE tanggal BETWEEN ? AND ?";
             $paramsAbsen = [$startDate, $endDate];
             // Mendukung multi-kelas: guru dengan >1 kelas kirim "7A,8B"
             [$kelasAbsenClause, $kelasAbsenParams] = buildKelasInClause($kelas);
-            $sqlAbsen .= $kelasAbsenClause;
+            $sqlAbsen .= $kelasAbsenClause . " ORDER BY id";
             $paramsAbsen = array_merge($paramsAbsen, $kelasAbsenParams);
             $abStmt = $pdo->prepare($sqlAbsen);
             $abStmt->execute($paramsAbsen);
@@ -99,18 +100,28 @@ switch ($action) {
             // Map: nisn -> tanggal -> mapel -> status
             $absensiMap = [];
             $absensiNameMap = [];
+            $absensiMetaMap = [];
+            $absensiNameMetaMap = [];
             // $mapelSet already collected above via distinct query for filter
             foreach ($absenRows as $ar) {
                 $mp = trim($ar['mata_pelajaran'] ?? '');
-                $mpKey = $mp === '' ? '(umum)' : $mp;
+                $mpKey = ($mp === '' || strcasecmp($mp, 'umum') === 0) ? '(umum)' : $mp;
+                $meta = ['jam_datang' => $ar['jam_datang'] ?? null, 'jam_pulang' => $ar['jam_pulang'] ?? null];
                 if (!empty($ar['nisn'])) {
-                    if (!isset($absensiMap[trim($ar['nisn'])])) $absensiMap[trim($ar['nisn'])] = [];
-                    $absensiMap[trim($ar['nisn'])][$ar['tgl']][$mpKey] = $ar['status'];
+                    $kNisn = trim($ar['nisn']);
+                    if (!isset($absensiMap[$kNisn])) $absensiMap[$kNisn] = [];
+                    $absensiMap[$kNisn][$ar['tgl']][$mpKey] = $ar['status'];
+                    if (!isset($absensiMetaMap[$kNisn][$ar['tgl']][$mpKey]) || !empty($meta['jam_pulang'])) {
+                        $absensiMetaMap[$kNisn][$ar['tgl']][$mpKey] = $meta;
+                    }
                 }
-                if (!empty($ar['nama'])) {
+                if (empty($ar['nisn']) && !empty($ar['nama'])) {
                     $nm = mb_strtolower(trim($ar['nama']));
                     if (!isset($absensiNameMap[$nm])) $absensiNameMap[$nm] = [];
                     $absensiNameMap[$nm][$ar['tgl']][$mpKey] = $ar['status'];
+                    if (!isset($absensiNameMetaMap[$nm][$ar['tgl']][$mpKey]) || !empty($meta['jam_pulang'])) {
+                        $absensiNameMetaMap[$nm][$ar['tgl']][$mpKey] = $meta;
+                    }
                 }
             }
             $mapelSet = array_unique($mapelSet);
@@ -234,20 +245,8 @@ switch ($action) {
                     }
                 }
 
-                // MODE RINGAN (anti-lag):
-                // - Jika filter mapel aktif → hanya 1 baris mapel itu per siswa
-                //   (roster lengkap, termasuk yang belum punya catatan absensi).
-                // - Tanpa filter → baris 'Umum' + hanya mapel yang PUNYA catatan
-                //   absensi (bukan semua mapel jadwal) agar payload tetap kecil.
-                if ($mapelFilterCanonical !== null) {
-                    $studentMapels = [$mapelFilterCanonical];
-                } else {
-                    $studentMapels = ['(umum)'];
-                    $seenLower = ['(umum)' => true];
-                    foreach ($absByMapel as $kl => $_) {
-                        if (!isset($seenLower[$kl])) { $seenLower[$kl] = true; $studentMapels[] = $absMapelNames[$kl]; }
-                    }
-                }
+                // 1 baris per siswa (absensi harian, tanpa per-mapel)
+                $studentMapels = ['(umum)'];
 
                 foreach ($studentMapels as $currentMp) {
                     $dailyCodes = [];
@@ -257,26 +256,35 @@ switch ($action) {
                         $tglStr = sprintf('%04d-%02d-%02d', $tahun, $bulan, $d);
                         $dayOfWeek = (int)date('N', strtotime($tglStr));
 
-                        $isLibur = in_array($tglStr, $hariLiburDb);
-                        if (!$isLibur && isset($jadwalHarian[(string)$dayOfWeek]) && !empty($jadwalHarian[(string)$dayOfWeek]['libur'])) {
-                            $isLibur = true;
-                        }
-                        if (!$isLibur && $dayOfWeek == 7 && (!isset($jadwalHarian['7']) || !empty($jadwalHarian['7']['libur']))) {
-                            $isLibur = true;
-                        }
+                        $isLibur = isset($hariLiburDb[$tglStr]) || attendanceWeeklyHoliday((array)$jadwalHarian, $dayOfWeek);
 
-                        // Get status for this specific mapel on this day (lookup case-insensitive)
-                        if ($currentMp === '(umum)') {
-                            $status = $sAbsences[$tglStr]['(umum)'] ?? null;
-                        } else {
-                            $status = $absByMapel[mb_strtolower($currentMp)][$tglStr] ?? null;
-                        }
+                        // Absensi harian: utamakan (umum), fallback ke entri pertama hari tsb jika ada
+                        $dayAbsences = $sAbsences[$tglStr] ?? [];
+                        $selectedMapel = array_key_exists('(umum)', $dayAbsences) ? '(umum)' : array_key_first($dayAbsences);
+                        $status = $selectedMapel === null ? null : $dayAbsences[$selectedMapel];
 
                         $code = '';
-                        if ($status === 'Hadir') { $code = 'H'; $hCount++; }
-                        elseif ($status === 'Sakit') { $code = 'S'; $sCount++; }
-                        elseif ($status === 'Izin') { $code = 'I'; $iCount++; }
-                        elseif ($status === 'Alpa' || $status === 'Alfa') { $code = 'A'; $aCount++; }
+                        $dayPercent = null;
+                        if ($status === 'Hadir') {
+                            $meta = $absensiMetaMap[$sNisn][$tglStr][$selectedMapel] ?? $absensiNameMetaMap[$sNamaClean][$tglStr][$selectedMapel] ?? null;
+                            $hasDatang = $meta && !empty($meta['jam_datang']) && $meta['jam_datang'] !== '00:00:00';
+                            $hasPulang = $meta && !empty($meta['jam_pulang']) && $meta['jam_pulang'] !== '00:00:00';
+                            if ($hasDatang && !$hasPulang && !$isLibur && $tglStr < $today) {
+                                $code = 'A';
+                                $dayPercent = 0;
+                                $aCount++;
+                            } elseif ($hasDatang && !$hasPulang) {
+                                $code = 'H';
+                                $dayPercent = 50;
+                            } else {
+                                $code = 'H';
+                                $dayPercent = 100;
+                                $hCount++;
+                            }
+                        }
+                        elseif ($status === 'Sakit') { $code = 'S'; $sCount++; $dayPercent = 0; }
+                        elseif ($status === 'Izin') { $code = 'I'; $iCount++; $dayPercent = 0; }
+                        elseif ($status === 'Alpa' || $status === 'Alfa') { $code = 'A'; $aCount++; $dayPercent = 0; }
                         elseif ($isLibur) { $code = 'L'; $holidayCount++; }
                         elseif ($status === null && !$isLibur && $tglStr < $today) {
                             if ($currentMp === '(umum)') {
@@ -284,15 +292,16 @@ switch ($action) {
                                 // catatan absensi mapel eksplisit (mis. H Matematika),
                                 // supaya rekap gabungan sinkron dengan rekap guru.
                                 if (!isset($tglAdaAbsenEksplisit[$tglStr]) && $siswaDaysWithClass !== null && in_array($dayOfWeek, $siswaDaysWithClass)) {
-                                    $code = 'A'; $aCount++;
+                                    $code = 'A'; $aCount++; $dayPercent = 0;
                                 }
                             }
                         }
 
                         $dailyCodes[] = [
-                            'date'      => $d,
-                            'code'      => $code,
-                            'isHoliday' => $isLibur
+                            'date'       => $d,
+                            'code'       => $code,
+                            'dayPercent' => $dayPercent,
+                            'isHoliday'  => $isLibur
                         ];
                     }
 
@@ -324,26 +333,36 @@ switch ($action) {
             } catch(Exception $e) {}
 
             $agSql = $hasAbsGuruMapel
-                ? "SELECT nip, nama_guru, DATE_FORMAT(tanggal, '%Y-%m-%d') as tgl, status, mata_pelajaran FROM absensi_guru WHERE tanggal BETWEEN ? AND ?"
-                : "SELECT nip, nama_guru, DATE_FORMAT(tanggal, '%Y-%m-%d') as tgl, status, '' as mata_pelajaran FROM absensi_guru WHERE tanggal BETWEEN ? AND ?";
+                ? "SELECT nip, nama_guru, DATE_FORMAT(tanggal, '%Y-%m-%d') as tgl, status, mata_pelajaran, jam_masuk, jam_pulang FROM absensi_guru WHERE tanggal BETWEEN ? AND ?"
+                : "SELECT nip, nama_guru, DATE_FORMAT(tanggal, '%Y-%m-%d') as tgl, status, '' as mata_pelajaran, jam_masuk, jam_pulang FROM absensi_guru WHERE tanggal BETWEEN ? AND ?";
 
             $absenGuruStmt = $pdo->prepare($agSql);
             $absenGuruStmt->execute([$startDate, $endDate]);
             $absenGuruRows = $absenGuruStmt->fetchAll();
             $absensiGuruMap = [];
             $absensiGuruNameMap = [];
+            $absensiGuruMetaMap = [];
+            $absensiGuruNameMetaMap = [];
             foreach ($absenGuruRows as $r) {
                 $mp = trim($r['mata_pelajaran'] ?? '');
                 if ($mp !== '') $mapelSet[] = $mp;
                 $mpKey = $mp === '' ? '(umum)' : $mp;
+                $gMeta = ['jam_masuk' => $r['jam_masuk'] ?? null, 'jam_pulang' => $r['jam_pulang'] ?? null];
                 if (!empty($r['nip'])) {
-                    if (!isset($absensiGuruMap[trim($r['nip'])])) $absensiGuruMap[trim($r['nip'])] = [];
-                    $absensiGuruMap[trim($r['nip'])][$r['tgl']][$mpKey] = $r['status'];
+                    $kNip = trim($r['nip']);
+                    if (!isset($absensiGuruMap[$kNip])) $absensiGuruMap[$kNip] = [];
+                    $absensiGuruMap[$kNip][$r['tgl']][$mpKey] = $r['status'];
+                    if (!isset($absensiGuruMetaMap[$kNip][$r['tgl']][$mpKey]) || !empty($gMeta['jam_pulang'])) {
+                        $absensiGuruMetaMap[$kNip][$r['tgl']][$mpKey] = $gMeta;
+                    }
                 }
-                if (!empty($r['nama_guru'])) {
+                if (empty($r['nip']) && !empty($r['nama_guru'])) {
                     $nm = mb_strtolower(trim($r['nama_guru']));
                     if (!isset($absensiGuruNameMap[$nm])) $absensiGuruNameMap[$nm] = [];
                     $absensiGuruNameMap[$nm][$r['tgl']][$mpKey] = $r['status'];
+                    if (!isset($absensiGuruNameMetaMap[$nm][$r['tgl']][$mpKey]) || !empty($gMeta['jam_pulang'])) {
+                        $absensiGuruNameMetaMap[$nm][$r['tgl']][$mpKey] = $gMeta;
+                    }
                 }
             }
 
@@ -458,51 +477,14 @@ switch ($action) {
                     if (count($guruNamaKelasSet) === 0) break; // kelas tanpa jadwal → tabel kosong
                     if (!in_array($namaGuruClean, $guruNamaKelasSet, true)) continue;
                 }
-                $rawMapelGuru = trim($g['mata_pelajaran'] ?? '');
-
-                // Determine teacher mapels
+                // 1 baris per guru (absensi harian, tanpa per-mapel)
                 $teacherMapels = ['(umum)'];
-                if ($rawMapelGuru !== '') {
-                    $parts = array_map('trim', explode(',', $rawMapelGuru));
-                    foreach ($parts as $p) {
-                        if ($p !== '' && !in_array($p, $teacherMapels)) $teacherMapels[] = $p;
-                    }
-                }
-                // FALLBACK: profil_guru belum punya mata_pelajaran → coba ambil
-                // dari penugasan resmi guru_mengajar dulu (paling akurat),
-                // baru dari Jadwal Pelajaran. Tidak menimpa data yang sudah
-                // ada, hanya mengisi saat benar-benar kosong.
-                if ($rawMapelGuru === '' && !empty($guruMengajarMapels[$nip])) {
-                    foreach ($guruMengajarMapels[$nip] as $pM) {
-                        if ($pM !== '' && !in_array($pM, $teacherMapels)) $teacherMapels[] = $pM;
-                    }
-                }
-                if ($rawMapelGuru === '' && empty($guruMengajarMapels[$nip]) && !empty($guruJadwalMapels[$namaGuruClean])) {
-                    foreach ($guruJadwalMapels[$namaGuruClean] as $pJ) {
-                        if ($pJ !== '' && !in_array($pJ, $teacherMapels)) $teacherMapels[] = $pJ;
-                    }
-                }
                 $gAbsences = $absensiGuruMap[$nip] ?? $absensiGuruNameMap[$namaGuruClean] ?? [];
-                $tglAdaAbsenEksplisitG = []; // tanggal yang punya catatan mapel eksplisit
-                $adaAbsenUmumG = false; // ada catatan absensi yang benar-benar tersimpan sebagai "(umum)"
+                $tglAdaAbsenEksplisitG = [];
                 foreach ($gAbsences as $tgl => $mps) {
                     foreach ($mps as $mp => $st) {
-                        if ($mp !== '(umum)' && !in_array($mp, $teacherMapels)) $teacherMapels[] = $mp;
                         if ($mp !== '(umum)') $tglAdaAbsenEksplisitG[$tgl] = true;
-                        else $adaAbsenUmumG = true;
                     }
-                }
-
-                // Buang baris "(umum)" secepat mungkin kalau guru sudah punya
-                // mapel nyata lainnya (mis. "Al-Qur'an") — hindari guru muncul
-                // dobel di rekap sekaligus mengurangi komputasi harian di bawah.
-                // CATATAN: baris "(umum)" yang TERSISA (guru benar-benar tanpa
-                // mapel sama sekali) tetap TIDAK PERNAH ditampilkan — lihat
-                // guard "if ($currentMp === '(umum)') continue;" di bawah.
-                if (count($teacherMapels) > 1) {
-                    $teacherMapels = array_values(array_filter($teacherMapels, function($mp) {
-                        return $mp !== '(umum)';
-                    }));
                 }
 
                 $teachingDays = $guruJadwalDays[$namaGuruClean] ?? null;
@@ -527,13 +509,7 @@ switch ($action) {
                         $dateObj = new DateTime($tglStr);
                         $dayOfWeek = intval($dateObj->format('N'));
 
-                        $isLibur = in_array($tglStr, $hariLiburDb);
-                        if (!$isLibur && isset($jadwalHarian[(string)$dayOfWeek]) && !empty($jadwalHarian[(string)$dayOfWeek]['libur'])) {
-                            $isLibur = true;
-                        }
-                        if (!$isLibur && $dayOfWeek == 7 && (!isset($jadwalHarian['7']) || !empty($jadwalHarian['7']['libur']))) {
-                            $isLibur = true;
-                        }
+                        $isLibur = isset($hariLiburDb[$tglStr]) || attendanceWeeklyHoliday((array)$jadwalHarian, $dayOfWeek);
 
                         $status = $absensiGuruMap[$nip][$tglStr][$currentMp] ?? $absensiGuruNameMap[$namaGuruClean][$tglStr][$currentMp] ?? null;
                         if ($status === null && empty($umumTerpakaiTgl[$tglStr])) {
@@ -541,25 +517,38 @@ switch ($action) {
                             if ($status !== null) $umumTerpakaiTgl[$tglStr] = true;
                         }
                         $code = '';
-                        if ($status === 'Hadir') { $code = 'H'; $hCount++; }
-                        elseif ($status === 'Sakit') { $code = 'S'; $sCount++; }
-                        elseif ($status === 'Izin') { $code = 'I'; $iCount++; }
-                        elseif ($status === 'Alpa' || $status === 'Alfa') { $code = 'A'; $aCount++; }
+                        $dayPercent = null;
+                        if ($status === 'Hadir') {
+                            $gMeta = $absensiGuruMetaMap[$nip][$tglStr][$currentMp] ?? $absensiGuruNameMetaMap[$namaGuruClean][$tglStr][$currentMp] ?? null;
+                            $hasMasuk = $gMeta && !empty($gMeta['jam_masuk']) && $gMeta['jam_masuk'] !== '00:00:00';
+                            $hasPulangG = $gMeta && !empty($gMeta['jam_pulang']) && $gMeta['jam_pulang'] !== '00:00:00';
+                            if ($hasMasuk && !$hasPulangG) {
+                                $dayPercent = 50;
+                            } else {
+                                $dayPercent = 100;
+                                $hCount++;
+                            }
+                            $code = 'H';
+                        }
+                        elseif ($status === 'Sakit') { $code = 'S'; $sCount++; $dayPercent = 0; }
+                        elseif ($status === 'Izin') { $code = 'I'; $iCount++; $dayPercent = 0; }
+                        elseif ($status === 'Alpa' || $status === 'Alfa') { $code = 'A'; $aCount++; $dayPercent = 0; }
                         elseif ($isLibur) { $code = 'L'; $holidayCount++; }
                         elseif ($status === null && !$isLibur && $tglStr < $today) {
                             if ($currentMp === '(umum)') {
                                 // Sama seperti siswa: jangan auto-Alpa bila hari itu
                                 // sudah ada catatan absensi mapel eksplisit.
                                 if (!isset($tglAdaAbsenEksplisitG[$tglStr]) && $teachingDays !== null && in_array($dayOfWeek, $teachingDays)) {
-                                    $code = 'A'; $aCount++;
+                                    $code = 'A'; $aCount++; $dayPercent = 0;
                                 }
                             }
                         }
 
                         $dailyCodes[] = [
-                            'date'      => $d,
-                            'code'      => $code,
-                            'isHoliday' => $isLibur,
+                            'date'       => $d,
+                            'code'       => $code,
+                            'dayPercent' => $dayPercent,
+                            'isHoliday'  => $isLibur,
                             // Tandai kolom tanggal yang guru ybs TIDAK ada jadwal mengajar
                             // (hari itu bukan hari ajarnya sama sekali). Kolom ini akan
                             // "dimatikan" di frontend — tidak bisa isi/edit/hapus Hadir.
@@ -571,14 +560,6 @@ switch ($action) {
 
                     $effectiveDays = $numDays - $holidayCount;
                     $percent = ($effectiveDays > 0) ? round(($hCount / $effectiveDays) * 100) : 0;
-
-                    // GARANSI: kolom mapel guru TIDAK BOLEH kosong / "-" / "Umum".
-                    // Baris "(umum)" (tidak ada mata pelajaran nyata dari profil_guru,
-                    // guru_mengajar, jadwal pelajaran, maupun catatan absensi bermapel)
-                    // DIBUANG dari hasil sepenuhnya — bukan ditampilkan dengan label
-                    // generik. Guru tsb baru muncul di tab ini setelah mapelnya
-                    // diisi di Data Guru / penugasan kelas / jadwal pelajaran.
-                    if ($currentMp === '(umum)') continue;
 
                     $teachers[] = [
                         'nip' => $nip,
@@ -612,8 +593,8 @@ switch ($action) {
         // 7. MASTER JADWAL, NILAI, PRESTASI, INVENTARIS
         // ==========================================
         case 'archiveAndResetYear':
-            // PERBAIKAN KEAMANAN: hanya admin
-            requireAuth($pdo, $input, ['admin']);
+            // PERBAIKAN KEAMANAN: hanya admin / kepala sekolah
+            requireAuth($pdo, $input, ['admin', 'kepsek']);
             // PERBAIKAN BUG: mengembalikan error yang jelas agar admin tidak mengira data sudah diarsipkan.
             // Implementasi seharusnya: pindahkan data absensi ke tabel arsip, lalu reset tabel aktif.
             error_log('[SIAKAD] archiveAndResetYear dipanggil tetapi belum diimplementasikan!');

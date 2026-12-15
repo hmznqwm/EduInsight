@@ -1,115 +1,272 @@
-/* Mobile Perizinan Card Modern - Clean, Responsif, Dark/Light Mode Support */
+.pz-action-label { display: none; }
+
+.pz-table-scroll { overflow-x: auto; }
+
+.pz-identity,
+.pz-kind {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+}
+
+.pz-person-icon {
+  display: grid;
+  place-items: center;
+  flex: 0 0 2rem;
+  height: 2rem;
+  border-radius: .625rem;
+  background: #e8f1e9;
+  color: #14532d;
+  font-size: .75rem;
+}
+
+.pz-kind {
+  display: inline-flex;
+  gap: .35rem;
+  padding: .25rem .55rem;
+  border-radius: .5rem;
+  background: #e8f1e9;
+  color: #14532d;
+  font-size: .75rem;
+  font-weight: 700;
+}
+
+.pz-kind-sakit { background: #fff4dc; color: #854600; }
+html.dark :is(.pz-person-icon, .pz-kind) { background: #253d2d; color: #b9e1c0; }
+html.dark .pz-kind-sakit { background: #47371d; color: #ffdc97; }
+
+.pz-guru-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 2rem;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 0.5rem;
+  font-size: 0.75rem;
+}
+
+.pz-kelas-mapel {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+}
+
+.pz-kelas-mapel > :first-child {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.pz-kelas-mapel > :last-child {
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+
+@media (min-width: 768px) {
+  :is(#view-perizinan-siswa-guru, #view-perizinan-guru) table {
+    table-layout: fixed;
+    min-width: 900px;
+  }
+
+  :is(#view-perizinan-siswa-guru, #view-perizinan-guru) :is(th, .pz-record > td) {
+    padding-inline: clamp(0.25rem, 0.65vw, 0.75rem) !important;
+  }
+
+  :is(#view-perizinan-siswa-guru, #view-perizinan-guru) th:nth-child(1) { width: 5%; }
+  :is(#view-perizinan-siswa-guru, #view-perizinan-guru) th:nth-child(2) { width: 13%; }
+  :is(#view-perizinan-siswa-guru, #view-perizinan-guru) th:nth-child(3) { width: 27%; }
+  :is(#view-perizinan-siswa-guru, #view-perizinan-guru) th:last-child { width: 17%; }
+
+  #view-perizinan-siswa-guru th:nth-child(4) { width: 17%; }
+  #view-perizinan-siswa-guru th:nth-child(5),
+  #view-perizinan-guru th:nth-child(4) { width: 10%; }
+
+  :is(#view-perizinan-siswa-guru, #view-perizinan-guru) .pz-record-name,
+  #view-perizinan-siswa-guru .pz-record > td[data-label="Kelas / Mapel"] {
+    overflow-wrap: break-word;
+  }
+
+  :is(#view-perizinan-siswa-guru, #view-perizinan-guru) .pz-record > td[data-field="actions"] > div {
+    flex-wrap: nowrap;
+    gap: 0.25rem;
+  }
+
+
+
+  #view-perizinan-siswa-guru .pz-record > td[data-label="Keterangan"] {
+    white-space: normal;
+    overflow-wrap: break-word;
+  }
+
+  #view-perizinan-guru .pz-note {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
 @media (max-width: 767px) {
-  /* Sembunyikan Header Tabel Asli di HP */
-  #view-perizinan-siswa table thead {
-    display: none !important;
+  .pz-filter-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.625rem;
   }
 
-  /* Ubah Tbody & Table Container di HP */
-  #view-perizinan-siswa table,
-  #view-perizinan-siswa tbody {
-    display: block !important;
-    width: 100% !important;
+  .pz-filter-grid > :last-child:nth-child(odd) { grid-column: 1 / -1; }
+
+  :is(#view-perizinan-siswa, #view-perizinan-guru, #view-perizinan-siswa-guru) :is(table, tbody) {
+    display: block;
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
   }
 
-  #tbody-perizinan-siswa {
-    display: flex !important;
-    flex-direction: column !important;
-    gap: 10px !important;
-    padding: 12px !important;
+  :is(#view-perizinan-siswa, #view-perizinan-guru, #view-perizinan-siswa-guru) thead {
+    display: none;
   }
 
-  /* Card Styling */
-  .pz-siswa-card {
-    display: flex !important;
-    flex-direction: column !important;
-    gap: 8px !important;
-    background: #ffffff;
-    border: 1px solid #eef0f6;
-    border-radius: 14px;
-    padding: 12px 14px;
-    box-shadow: 0 1px 4px rgba(15, 23, 42, 0.04);
-    transition: background-color 0.2s, border-color 0.2s;
+  :is(#tbody-perizinan-siswa, #tbody-perizinan, #tbody-perizinan-siswa-guru) {
+    padding: 0.625rem;
   }
 
-  /* Support Darkmode untuk Card */
-  html.dark .pz-siswa-card {
-    background: #1a2233 !important;
-    border-color: rgba(255, 255, 255, 0.08) !important;
-    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.2) !important;
+  :is(#tbody-perizinan-siswa, #tbody-perizinan, #tbody-perizinan-siswa-guru) .pz-record {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.625rem 0.75rem;
+    width: 100%;
+    min-width: 0;
+    margin-bottom: 0.625rem;
+    padding: 0.75rem;
+    border: 1px solid #e5e5e5;
+    border-radius: 0.75rem;
+    background: #fff;
   }
 
-  .pz-card-head {
-    display: flex !important;
-    justify-content: space-between !important;
-    align-items: center !important;
-    border-b: 1px solid #f4f6fb;
-    padding-bottom: 6px;
+  :is(#tbody-perizinan-siswa, #tbody-perizinan, #tbody-perizinan-siswa-guru) tr:not(.pz-record),
+  :is(#tbody-perizinan-siswa, #tbody-perizinan, #tbody-perizinan-siswa-guru) tr:not(.pz-record) td {
+    display: block;
+    width: 100%;
   }
 
-  html.dark .pz-card-head {
-    border-bottom-color: rgba(255, 255, 255, 0.05);
+  :is(#tbody-perizinan-siswa, #tbody-perizinan, #tbody-perizinan-siswa-guru) .pz-record > td {
+    min-width: 0;
+    max-width: none;
+    padding: 0 !important;
+    text-align: left !important;
+    white-space: normal;
+    overflow-wrap: anywhere;
   }
 
-  .pz-card-title {
-    font-size: 13px !important;
-    font-weight: 800 !important;
-    color: #1b2a4a;
+  .pz-record > td[data-field="skip"] { display: none; }
+  .pz-record > td:is([data-field="title"], [data-field="wide"], [data-field="actions"]) { grid-column: 1 / -1; }
+  .pz-record > td[data-field="title"] {
+    order: -1;
+    padding-bottom: 0.5rem !important;
+    border-bottom: 1px solid #ededed;
   }
 
-  html.dark .pz-card-title {
-    color: #f1f5f9 !important;
+  .pz-record-name {
+    display: block;
+    max-width: 100%;
+    font-size: 0.875rem;
+    font-weight: 700;
+    line-height: 1.4;
+    white-space: normal;
+    overflow-wrap: anywhere;
   }
 
-  .pz-card-body {
-    display: flex !important;
-    flex-direction: column !important;
-    gap: 4px !important;
-    font-size: 11.5px !important;
-    color: #475569;
+  .pz-record > td[data-label]::before {
+    content: attr(data-label);
+    display: block;
+    margin-bottom: 0.125rem;
+    color: #666;
+    font-size: 0.6875rem;
+    font-weight: 600;
   }
 
-  html.dark .pz-card-body {
-    color: #94a3b8 !important;
+  .pz-record > td[data-field="actions"]:not(.hidden) > div {
+    display: flex;
+    align-items: stretch;
+    flex-wrap: wrap;
+    gap: 0.375rem;
   }
 
-  .pz-card-row {
-    display: flex !important;
-    justify-content: space-between !important;
-    align-items: center !important;
+  .pz-record > td[data-field="actions"] button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: 1 1 5rem;
+    width: auto;
+    min-width: 0;
+    height: auto;
+    min-height: 44px;
+    gap: 0.375rem;
+    padding: 0.375rem 0.625rem;
+    font-size: 0.75rem;
   }
 
-  .pz-card-label {
-    font-size: 11px !important;
-    color: #64748b;
+  .pz-record > td[data-label="Jenis"] > span:not(.pz-kind) {
+    color: #404040;
+    border-color: #e5e5e5;
+    background: #f5f5f5;
   }
 
-  html.dark .pz-card-label {
-    color: #64748b !important;
+  .pz-record > td[data-label="Status"] .status-label {
+    white-space: normal;
+    overflow-wrap: anywhere;
   }
 
-  .pz-card-value {
-    font-weight: 700 !important;
-    color: #1e293b;
+  #view-perizinan-guru .pz-record > td[data-field="actions"] > div {
+    justify-content: flex-end;
   }
 
-  html.dark .pz-card-value {
-    color: #cbd5e1 !important;
+  #view-perizinan-guru .pz-record > td[data-field="actions"] .pz-guru-action {
+    flex: 0 0 44px;
+    width: 44px;
+    height: 44px;
   }
 
-  .pz-card-note {
-    margin-top: 4px;
-    padding: 6px 8px;
-    background: #f8fafc;
-    border-radius: 8px;
-    font-size: 11px !important;
-    color: #334155;
-    border-left: 3px solid #1b2a4a;
+  .pz-action-label { display: inline; }
+
+  html.dark :is(#tbody-perizinan-siswa, #tbody-perizinan, #tbody-perizinan-siswa-guru) .pz-record {
+    background: #232323;
+    border-color: #404040;
+  }
+  html.dark .pz-record > td[data-field="title"] { border-color: #404040; }
+  html.dark .pz-record > td[data-label="Jenis"] > span:not(.pz-kind) {
+    color: #ededed;
+    border-color: #525252;
+    background: #303030;
+  }
+  html.dark .pz-record > td[data-label]::before { color: #b0b0b0; }
+
+  :is(#tbody-perizinan, #tbody-perizinan-siswa-guru) .pz-record {
+    border-color: #dce8df;
+    border-radius: .875rem;
+    box-shadow: 0 2px 6px #153b2210;
   }
 
-  html.dark .pz-card-note {
-    background: #111827 !important;
-    color: #94a3b8 !important;
-    border-left-color: #3b82f6 !important;
+  :is(#tbody-perizinan, #tbody-perizinan-siswa-guru) .pz-record > td[data-field="title"] {
+    padding: .625rem !important;
+    border: 0;
+    border-radius: .625rem;
+    background: #f2f7f3;
+  }
+
+  #tbody-perizinan-siswa-guru .pz-record > td[data-label="Kelas / Mapel"] {
+    grid-column: 1 / -1;
+    order: 1;
+  }
+
+  :is(#tbody-perizinan, #tbody-perizinan-siswa-guru) .pz-record > td[data-field="wide"] {
+    order: 2;
+    padding: .5rem .625rem !important;
+    border-radius: .5rem;
+    background: #f5f7f5;
+  }
+
+  :is(#tbody-perizinan, #tbody-perizinan-siswa-guru) .pz-record > td[data-field="actions"] { order: 3; }
+
+  html.dark :is(#tbody-perizinan, #tbody-perizinan-siswa-guru) .pz-record > td:is([data-field="title"], [data-field="wide"]) {
+    background: #2b332d;
   }
 }

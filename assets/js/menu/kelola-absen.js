@@ -1,22 +1,12 @@
-  function kaTab(tab) {
-    document.getElementById('ka-panel-waktu').classList.toggle('hidden', tab !== 'waktu');
-    document.getElementById('ka-panel-libur').classList.toggle('hidden', tab !== 'libur');
-    const tw = document.getElementById('ka-tab-waktu');
-    const tl = document.getElementById('ka-tab-libur');
-    const activeCls = 'flex-1 sm:flex-none text-center px-4 py-2 text-xs font-bold rounded-lg bg-[#1b2a4a] text-white shadow transition-all whitespace-nowrap';
-    const inactiveCls = 'flex-1 sm:flex-none text-center px-4 py-2 text-xs font-bold rounded-lg text-gray-500 hover:text-gray-700 transition-all whitespace-nowrap';
-    if (tab === 'waktu') {
-      tw.className = activeCls;
-      tl.className = inactiveCls;
-    } else {
-      tl.className = activeCls;
-      tw.className = inactiveCls;
-    }
+  function kaTab() {
+    var liburPanel = document.getElementById('ka-panel-libur');
+    if (liburPanel) liburPanel.classList.remove('hidden');
   }
     function loadKelolaAbsen() {
         stopAndBack(false);
         setActiveMenu('Kelola Absen');
         showView('view-kelola-absen');
+        kaTab('libur');
         document.getElementById('tbody-libur').innerHTML = '<tr><td colspan="4" class="p-8 text-center text-gray-500"><i class="fas fa-circle-notch fa-spin mr-2"></i>Memuat data...</td></tr>';
         siakadRun.withSuccessHandler(result => {
             if (result.success) {
@@ -26,7 +16,9 @@
                 document.getElementById('tbody-libur').innerHTML = '<tr><td colspan="4" class="p-4 text-center text-red-500">Gagal memuat data.</td></tr>';
             }
         }).getHariLibur();
-        loadGlobalConfig();
+        if (document.getElementById('jadwal-hari-container')) {
+            loadGlobalConfig();
+        }
     }
     const HARI_NAMES = { '1':'Senin', '2':'Selasa', '3':'Rabu', '4':'Kamis', '5':'Jumat', '6':'Sabtu', '7':'Minggu' };
     const HARI_COLORS = { '1':'blue', '2':'blue', '3':'blue', '4':'blue', '5':'blue', '6':'orange', '7':'red' };
@@ -38,15 +30,15 @@
         let html = '';
         for (let d = 1; d <= 7; d++) {
             const key = String(d);
-            const hari = jadwal[key] || { libur: d===7, libur_rutinan: true, masuk_mulai:'06:00', masuk_akhir:'07:15', ket_libur:'' };
+            const hari = jadwal[key] || { libur: d===5, libur_rutinan: true, masuk_mulai:'06:00', masuk_akhir:'07:15', ket_libur:'' };
             const isLibur = !!hari.libur;
             const isRutinan = hari.libur_rutinan !== false;
             const ketLibur = hari.ket_libur || '';
             const col = HARI_COLORS[key];
             const cardBg = isLibur ? 'bg-red-50 border-red-200' : 'bg-white border-gray-200';
             const badgeClass = isLibur
-                ? (isRutinan ? 'bg-[#e8ecf4] text-[#1b2a4a]' : 'bg-red-100 text-red-600')
-                : 'bg-[#d0d8e8] text-[#1b2a4a]';
+                ? (isRutinan ? 'bg-[#e8f1e9] text-[#434343]' : 'bg-red-100 text-red-600')
+                : 'bg-[#d4e4d7] text-[#434343]';
             const badgeText = isLibur
                 ? (isRutinan ? '<i class="fas fa-redo mr-1"></i>Libur Rutin' : '<i class="fas fa-star mr-1"></i>Libur Khusus')
                 : '<i class="fas fa-check-circle mr-1"></i>Masuk';
@@ -62,7 +54,7 @@
                 <label class="relative inline-flex items-center cursor-pointer shrink-0" onclick="event.stopPropagation()">
                   <input type="checkbox" class="sr-only peer" id="toggle-libur-${key}" ${isLibur ? '' : 'checked'}
                      onchange="onToggleMasuk('${key}', this.checked)">
-                  <div class="w-8 h-4 bg-red-300 peer-checked:bg-[#1b2a4a] rounded-full peer peer-checked:after:translate-x-full after:absolute after:top-0.5 after:left-0.5 after:bg-white after:rounded-full after:h-3 after:w-3 after:transition-all"></div>
+                  <div class="w-8 h-4 bg-red-300 peer-checked:bg-[#14532d] rounded-full peer peer-checked:after:translate-x-full after:absolute after:top-0.5 after:left-0.5 after:bg-white after:rounded-full after:h-3 after:w-3 after:transition-all"></div>
                 </label>
               </div>
               <!-- Detail jam (jika masuk) -->
@@ -72,13 +64,13 @@
                     <label class="text-[9px] font-bold text-gray-400 uppercase mb-1 block">Buka</label>
                     <input type="time" id="h${key}_masuk_mulai" value="${hari.masuk_mulai||'06:00'}"
                       onchange="autoSaveGlobalConfig()"
-                      class="w-full bg-gray-50 border border-gray-200 rounded-lg px-2 py-1.5 text-xs font-semibold focus:ring-2 focus:ring-[#a0b0cc] outline-none transition">
+                      class="w-full bg-gray-50 border border-gray-200 rounded-lg px-2 py-1.5 text-xs font-semibold focus:ring-2 focus:ring-[#a9c3b1] outline-none transition">
                   </div>
                   <div class="flex-1">
                     <label class="text-[9px] font-bold text-orange-500 uppercase mb-1 block">Batas</label>
                     <input type="time" id="h${key}_masuk_akhir" value="${hari.masuk_akhir||'07:15'}"
                       onchange="autoSaveGlobalConfig()"
-                      class="w-full bg-gray-50 border border-gray-200 rounded-lg px-2 py-1.5 text-xs font-semibold focus:ring-2 focus:ring-[#a0b0cc] outline-none transition">
+                      class="w-full bg-gray-50 border border-gray-200 rounded-lg px-2 py-1.5 text-xs font-semibold focus:ring-2 focus:ring-[#a9c3b1] outline-none transition">
                   </div>
                 </div>
               </div>
@@ -86,10 +78,10 @@
               <div id="ket-libur-wrap-${key}" class="${isLibur ? '' : 'hidden'} px-3 pb-2.5 border-t border-red-100">
                 <div class="flex gap-2 mt-2">
                   <label class="flex-1 flex items-center gap-1.5 cursor-pointer rounded-lg border px-2 py-1.5 text-[10px] font-bold transition
-                    ${isRutinan ? 'bg-[#e8ecf4] border-[#a0b0cc] text-[#1b2a4a]' : 'bg-white border-gray-200 text-gray-400'}"
+                    ${isRutinan ? 'bg-[#e8f1e9] border-[#a9c3b1] text-[#434343]' : 'bg-white border-gray-200 text-gray-400'}"
                     id="label-rutinan-${key}" onclick="event.stopPropagation()">
                     <input type="radio" name="jenis-libur-${key}" id="radio-rutinan-${key}" value="rutinan"
-                      ${isRutinan ? 'checked' : ''} onchange="onJenisLiburChange('${key}','rutinan')" class="accent-[#1b2a4a]">
+                      ${isRutinan ? 'checked' : ''} onchange="onJenisLiburChange('${key}','rutinan')" class="accent-[#14532d]">
                     <i class="fas fa-redo text-[9px]"></i> Rutin
                   </label>
                   <label class="flex-1 flex items-center gap-1.5 cursor-pointer rounded-lg border px-2 py-1.5 text-[10px] font-bold transition
@@ -103,11 +95,11 @@
                 <div id="ket-khusus-wrap-${key}" class="${!isRutinan ? '' : 'hidden'} mt-2">
                   <input type="text" id="h${key}_ket_libur" value="${ketLibur}"
                     placeholder="cth: Libur semester..."
-                    class="w-full bg-white border border-gray-200 rounded-lg px-2 py-1.5 text-xs focus:ring-2 focus:ring-[#a0b0cc] outline-none transition"
+                    class="w-full bg-white border border-gray-200 rounded-lg px-2 py-1.5 text-xs focus:ring-2 focus:ring-[#a9c3b1] outline-none transition"
                     onclick="event.stopPropagation()"
                     oninput="autoSaveGlobalConfig()">
                 </div>
-                <p id="ket-rutinan-info-${key}" class="text-[9px] text-[#1b2a4a] font-semibold mt-1.5 ${isRutinan ? '' : 'hidden'}">
+                <p id="ket-rutinan-info-${key}" class="text-[9px] text-[#434343] font-semibold mt-1.5 ${isRutinan ? '' : 'hidden'}">
                   <i class="fas fa-info-circle mr-1"></i>Libur rutin tidak dicatat di list hari libur
                 </p>
               </div>
@@ -133,7 +125,7 @@
         } else {
             detail.classList.remove('hidden');
             if (ketWrap) ketWrap.classList.add('hidden');
-            badge.className = 'text-[9px] font-bold px-2 py-0.5 rounded-full bg-[#d0d8e8] text-[#1b2a4a]';
+            badge.className = 'text-[9px] font-bold px-2 py-0.5 rounded-full bg-[#d4e4d7] text-[#434343]';
             badge.innerHTML = '<i class="fas fa-check-circle mr-1"></i>Masuk';
             card.className = card.className.replace('bg-red-50 border-red-200','bg-white border-gray-200');
         }
@@ -150,7 +142,7 @@
             if (ketWrap) ketWrap.classList.add('hidden');
             if (infoRutinan) infoRutinan.classList.remove('hidden');
             if (labelRutinan) labelRutinan.className = labelRutinan.className
-                .replace('bg-white border-gray-200 text-gray-400','bg-[#e8ecf4] border-[#a0b0cc] text-[#1b2a4a]');
+                .replace('bg-white border-gray-200 text-gray-400','bg-[#e8f1e9] border-[#a9c3b1] text-[#434343]');
             if (labelKhusus) labelKhusus.className = labelKhusus.className
                 .replace('bg-red-50 border-red-300 text-red-600','bg-white border-gray-200 text-gray-400');
         } else {
@@ -159,7 +151,7 @@
             if (labelKhusus) labelKhusus.className = labelKhusus.className
                 .replace('bg-white border-gray-200 text-gray-400','bg-red-50 border-red-300 text-red-600');
             if (labelRutinan) labelRutinan.className = labelRutinan.className
-                .replace('bg-[#e8ecf4] border-[#a0b0cc] text-[#1b2a4a]','bg-white border-gray-200 text-gray-400');
+                .replace('bg-[#e8f1e9] border-[#a9c3b1] text-[#434343]','bg-white border-gray-200 text-gray-400');
             setTimeout(() => {
                 const inp = document.getElementById('h' + key + '_ket_libur');
                 if (inp) inp.focus();
@@ -173,7 +165,7 @@
         const radioRutinan = document.getElementById('radio-rutinan-' + key);
         const isRutinan = radioRutinan ? radioRutinan.checked : true;
         if (isRutinan) {
-            badge.className = 'text-[9px] font-bold px-2 py-0.5 rounded-full bg-[#e8ecf4] text-[#1b2a4a]';
+            badge.className = 'text-[9px] font-bold px-2 py-0.5 rounded-full bg-[#e8f1e9] text-[#434343]';
             badge.innerHTML = '<i class="fas fa-redo mr-1"></i>Libur Rutin';
         } else {
             badge.className = 'text-[9px] font-bold px-2 py-0.5 rounded-full bg-red-100 text-red-600';
@@ -286,17 +278,17 @@
             tbody.innerHTML = data.map((item, i) => `
                 <tr class="hover:bg-gray-50 border-b border-gray-50 transition group">
                     <td class="px-2 sm:px-4 py-3 sm:py-4 text-center text-gray-500">${startIdx + i + 1}</td>
-                    <td class="px-2 sm:px-4 py-3 sm:py-4 font-mono font-medium text-[#152238] text-xs sm:text-sm whitespace-nowrap">
+                    <td class="px-2 sm:px-4 py-3 sm:py-4 font-mono font-medium text-[#313131] text-xs sm:text-sm whitespace-nowrap">
                         <span class="hidden sm:inline">${new Date(item.tanggal).toLocaleDateString('id-ID', options)}</span>
                         <span class="sm:hidden">${new Date(item.tanggal).toLocaleDateString('id-ID', optionsShort)}</span>
                     </td>
-                    <td class="px-2 sm:px-4 py-3 sm:py-4 font-bold text-gray-700 text-xs sm:text-sm break-words">${item.keterangan}</td>
+                    <td class="px-2 sm:px-4 py-3 sm:py-4 font-bold text-gray-700 text-xs sm:text-sm break-words">${escapeHtml(item.keterangan)}</td>
                     <td class="px-2 sm:px-4 py-3 sm:py-4 text-center">
                         <div class="flex justify-center space-x-1.5 sm:space-x-2 opacity-80 group-hover:opacity-100">
-                            <button onclick="editLibur('${item.tanggal}', '${item.keterangan}')" class="btn-aksi-tabel aksi-edit" title="Edit">
+                            <button data-tanggal="${escapeHtml(item.tanggal)}" data-ket="${escapeHtml(item.keterangan)}" onclick="editLibur(this.dataset.tanggal, this.dataset.ket)" class="btn-aksi-tabel aksi-edit" title="Edit">
                                 <i class="fas fa-edit"></i>
                             </button>
-                            <button onclick="deleteLiburConfirm('${item.tanggal}')" class="btn-aksi-tabel aksi-hapus" title="Hapus">
+                            <button data-tanggal="${escapeHtml(item.tanggal)}" onclick="deleteLiburConfirm(this.dataset.tanggal)" class="btn-aksi-tabel aksi-hapus" title="Hapus">
                                 <i class="fas fa-trash"></i>
                             </button>
                         </div>
@@ -322,7 +314,7 @@
                       <p class="text-xs text-gray-500 mt-1">Perbarui tanggal atau keterangan</p>
                   </div>
                   <form onsubmit="saveUpdateLibur(event)">
-                      <input type="hidden" name="oldDate" value="${data.tanggal}">
+                      <input type="hidden" name="oldDate" value="${escapeHtml(data.tanggal)}">
                       <label class="block mb-1 text-xs font-bold text-gray-500 uppercase">Tanggal</label>
                       <input type="date" name="newDate" value="${data.tanggal}" required class="${inputClass}">
                       <label class="block mb-1 text-xs font-bold text-gray-500 uppercase">Keterangan</label>
@@ -436,40 +428,24 @@
         document.getElementById('fileInputLibur').click();
     }
 async function handleFileImportLibur(input) {
-        const file = input.files[0];
-        if (!file) return;
-        showLoading(); 
-        await ensureLib('xlsx');
-        const reader = new FileReader();
-        reader.onload = function(e) {
-            const data = new Uint8Array(e.target.result);
-            const workbook = XLSX.read(data, { type: 'array', cellDates: true });
-            const firstSheetName = workbook.SheetNames[0];
-            const worksheet = workbook.Sheets[firstSheetName];
-            const jsonData = XLSX.utils.sheet_to_json(worksheet, { defval: "" });
-            if (jsonData.length === 0) {
-                hideLoading();
-                showAlert('error', 'File Excel kosong atau format salah.');
-                input.value = ''; 
-                return;
-            }
-            const firstRow = jsonData[0];
-            const hasTanggal = firstRow.hasOwnProperty('Tanggal');
-            const hasKet = firstRow.hasOwnProperty('Keterangan');
-            if (!hasTanggal || !hasKet) {
-                hideLoading();
-                showAlert('error', 'Format Excel salah! Pastikan ada kolom header: Tanggal dan Keterangan.');
-                input.value = '';
-                return;
-            }
-            processImportLibur(jsonData, input);
-        };
-        reader.onerror = function() {
+    await readSpreadsheetImport(input, jsonData => {
+        if (jsonData.length === 0) {
             hideLoading();
-            showAlert('error', 'Gagal membaca file.');
+            showAlert('error', 'File Excel kosong atau format salah.');
             input.value = '';
-        };
-        reader.readAsArrayBuffer(file);
+            return;
+        }
+        const firstRow = jsonData[0];
+        const hasTanggal = firstRow.hasOwnProperty('Tanggal');
+        const hasKet = firstRow.hasOwnProperty('Keterangan');
+        if (!hasTanggal || !hasKet) {
+            hideLoading();
+            showAlert('error', 'Format Excel salah! Pastikan ada kolom header: Tanggal dan Keterangan.');
+            input.value = '';
+            return;
+        }
+        processImportLibur(jsonData, input);
+    }, { cellDates: true });
     }
 function processImportLibur(data, inputElement) {
         const formatDateCorrectly = (dateInput) => {
@@ -487,10 +463,10 @@ function processImportLibur(data, inputElement) {
             let rawTanggal = row['Tanggal'];
             let fixedTanggal = formatDateCorrectly(rawTanggal);
             return {
-                tanggal: fixedTanggal, 
+                tanggal: fixedTanggal,
                 keterangan: clean(row['Keterangan'])
             };
-        });
+    });
         siakadRun
             .withSuccessHandler(res => {
                 hideLoading();

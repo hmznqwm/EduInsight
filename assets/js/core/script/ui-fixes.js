@@ -1,42 +1,30 @@
 // core/script/ui-fixes.js
-// Perbaikan UI responsif: re-check sesi saat tab aktif kembali, penyesuaian grid/table
-// di layar kecil, observer perubahan view.
+// Perbaikan UI responsif, pemulihan sesi, dan seleksi baris.
 // Dipecah dari assets/js/script.js -- urutan file HARUS tetap seperti di scripts.php
 // (core-api, state, table-state, navigation, auth, dashboard, ui-fixes, account-modal)
 // karena beberapa bagian saling bergantung dan file ini TIDAK dibungkus IIFE (scope global).
 
 (function initSessionSafe() {
-      function tryCheckSession(attempt) {
-        var stored = null;
-        try { stored = localStorage.getItem('absensiAppSession'); } catch(e) {}
-        if (stored) {
-          checkSession();
-        } else if (attempt < 3) {
-          setTimeout(function() { tryCheckSession(attempt + 1); }, 120);
-        } else {
-          checkSession();
-        }
+      let ready = false;
+      function startSession() {
+        ready = true;
+        checkSession();
       }
-      if (document.readyState === 'loading') {
-        document.addEventListener('DOMContentLoaded', function() { tryCheckSession(0); });
-      } else {
-        requestAnimationFrame(function() { tryCheckSession(0); });
-      }
-    })();
 
-    // Re-check saat user kembali ke tab (mobile background -> foreground)
-    document.addEventListener('visibilitychange', function() {
-      if (document.visibilityState === 'visible' && !currentUser) {
-        checkSession();
+      // "interactive" juga berlaku saat skrip defer lain masih dimuat.
+      if (document.readyState === 'complete') {
+        startSession();
+      } else {
+        document.addEventListener('DOMContentLoaded', startSession, { once: true });
       }
-    });
-    // Handle iOS Safari bfcache restore
-    window.addEventListener('pageshow', function(e) {
-      if (e.persisted && !currentUser) {
-        checkSession();
-      }
-    });
-    // ===== END PERBAIKAN =====
+
+      document.addEventListener('visibilitychange', function() {
+        if (ready && document.visibilityState === 'visible' && !currentUser) checkSession();
+      });
+      window.addEventListener('pageshow', function(e) {
+        if (ready && e.persisted && !currentUser) checkSession();
+      });
+    })();
 
   document.addEventListener('click', function(e) {
     if (window.innerWidth >= 768) return;
@@ -48,41 +36,7 @@
       if (overlay) { overlay.style.opacity = '0'; setTimeout(() => overlay.classList.add('hidden'), 300); }
     }
   });
-  function _fixPerizinanGrids() {
-    if (window.innerWidth > 480) return;
-    const targets = [
-      document.getElementById('statPerizinanWrap'),
-      document.getElementById('statPzSiswaWrap'),
-      document.getElementById('statPzSiswaGuruWrap'),
-    ];
-    targets.forEach(el => {
-      if (el) el.style.gridTemplateColumns = 'repeat(2,1fr)';
-    });
-    document.querySelectorAll('[style*="grid-template-columns:repeat(3,1fr)"]').forEach(el => {
-      el.style.gridTemplateColumns = 'repeat(2,1fr)';
-    });
-  }
-  (function observeViewChanges() {
-    const area = document.getElementById('mainContentArea');
-    if (!area) return;
-    const mo = new MutationObserver(function() {
-      _fixPerizinanGrids();
-      _fixInlineTableWidths();
-    });
-    mo.observe(area, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'style'] });
-  })();
-  function _fixInlineTableWidths() {
-    if (window.innerWidth >= 768) return;
-    const inlineTables = document.querySelectorAll(
-      '#tbody-perizinan-siswa-guru table, #view-perizinan-guru table, #view-perizinan-siswa-guru table, #view-perizinan-siswa table'
-    );
-    inlineTables.forEach(t => {
-      if (!t.style.minWidth) t.style.minWidth = '580px';
-    });
-  }
   window.addEventListener('resize', function() {
-    _fixPerizinanGrids();
-    _fixInlineTableWidths();
     if (window.innerWidth >= 768) {
       const sidebar = document.getElementById('sidebar');
       const overlay = document.getElementById('mobileOverlay');
@@ -90,23 +44,10 @@
       if (overlay) overlay.classList.add('hidden');
     }
   }, { passive: true });
-  window.addEventListener('DOMContentLoaded', function() {
-    _fixPerizinanGrids();
-    _fixInlineTableWidths();
-  });
 
-// Gmail-like Selection Mode via Long Press for Mobile
-(function initMobileTableSelection() {
-  let touchTimer = null;
-  let startX = 0;
-  let startY = 0;
-  let activeRow = null;
-  let longPressed = false;
-
-  // Daftar tabel yang mendukung mode-pilih via tekan-tahan (long press) di HP.
-  // Untuk menambah tabel baru: cukup tambahkan entri di sini + beri baris
-  // <tr> pada tabel tersebut class="select-row-target" data-type="..." data-id="...".
-  var mobileSelectRegistry = {
+// Seleksi baris dan kartu dengan satu gestur per interaksi.
+(function initRowSelection() {
+  const selectionRegistry = {
     siswa:      { getSet: function() { return selectedSiswaIds; },      toggle: function(id, c) { toggleSiswaRow(id, c); } },
     guru:       { getSet: function() { return selectedGuruIds; },       toggle: function(id, c) { toggleGuruRow(id, c); } },
     alumni:     { getSet: function() { return selectedAlumniIds; },     toggle: function(id, c) { toggleAlumniRow(id, c); } },
@@ -117,101 +58,90 @@
     jadwal:     { getSet: function() { return (typeof selectedJadwalRows !== 'undefined') ? selectedJadwalRows : new Set(); }, toggle: function(id, c) { if (typeof toggleJadwalRow === 'function') toggleJadwalRow(parseInt(id, 10), c); } },
     pendaftar:  { getSet: function() { return (typeof pendaftarSelected !== 'undefined') ? pendaftarSelected : new Set(); }, toggle: function(id, c) { if (typeof togglePendaftarRow === 'function') togglePendaftarRow(id, c); } },
     tabungan:   { getSet: function() { return (typeof tabunganSelected !== 'undefined') ? tabunganSelected : new Set(); }, toggle: function(id, c) { if (typeof toggleTabunganRow === 'function') toggleTabunganRow(id, c); } },
-    riwayat:    { getSet: function() { return (typeof _sikasSelectedRiwayat !== 'undefined') ? _sikasSelectedRiwayat : new Set(); }, toggle: function(id, c) { if (typeof sikasToggleRiwayatRow === 'function') sikasToggleRiwayatRow(id, c); } }
+    riwayat:    { getSet: function() { return (typeof _sikasSelectedRiwayat !== 'undefined') ? _sikasSelectedRiwayat : new Set(); }, toggle: function(id, c) { if (typeof sikasToggleRiwayatRow === 'function') sikasToggleRiwayatRow(id, c); } },
+    tagihan: {
+      getSet() { return new Set(Object.keys(sikasSelectedBills)); },
+      toggle(id, checked) { sikasSelectDetailBill(id, checked); }
+    }
   };
 
-  function getSelectionSet(type) {
-    var entry = mobileSelectRegistry[type];
-    return entry ? entry.getSet() : null;
+  const interactive = 'input, button, a, select, textarea, label, [contenteditable], .btn-aksi-tabel, .btn-aksi-siswa';
+  let press = null;
+  let suppressClick = null;
+
+  function getRow(event) {
+    if (event.target.closest(interactive)) return null;
+    return event.target.closest('.select-row-target');
   }
 
-  function getToggleFn(type) {
-    var entry = mobileSelectRegistry[type];
-    return entry ? entry.toggle : null;
+  function toggleRow(row) {
+    const {type, id} = row.dataset;
+    const entry = selectionRegistry[type];
+    if (!entry) return;
+    const key = type === 'jadwal' ? Number(id) : id;
+    const selected = !entry.getSet().has(key);
+    entry.toggle(id, selected);
+    row.setAttribute('aria-selected', String(selected));
   }
 
-  function handleStart(e, isTouch) {
-    if (window.innerWidth >= 768) return;
-    // Jangan sabotase elemen interaktif (checkbox, tombol aksi, link) --
-    // biarkan perilaku bawaannya jalan normal, jangan dianggap gestur pilih-baris.
-    if (e.target.closest('input, button, a, .btn-aksi-tabel, .btn-aksi-siswa')) return;
-    const tr = e.target.closest('.select-row-target');
-    if (!tr) return;
-    activeRow = tr;
-    longPressed = false;
-    
-    const touch = isTouch ? e.touches[0] : e;
-    startX = touch.clientX;
-    startY = touch.clientY;
-
-    if (touchTimer) clearTimeout(touchTimer);
-    touchTimer = setTimeout(() => {
-      const type = tr.dataset.type;
-      const id = tr.dataset.id;
-      const set = getSelectionSet(type);
-      const toggle = getToggleFn(type);
-      if (set && toggle) {
-        longPressed = true;
-        const currentlySelected = set.has(String(id));
-        toggle(id, !currentlySelected);
-        if (isTouch && e.cancelable) {
-          e.preventDefault();
-        }
-        if (navigator.vibrate) navigator.vibrate(30);
-      }
-    }, 500);
+  function cancelPress() {
+    if (press) clearTimeout(press.timer);
+    press = null;
   }
 
-  function handleMove(e, isTouch) {
-    if (!activeRow) return;
-    const touch = isTouch ? e.touches[0] : e;
-    const diffX = Math.abs(touch.clientX - startX);
-    const diffY = Math.abs(touch.clientY - startY);
-    if (diffX > 8 || diffY > 8) {
-      if (touchTimer) {
-        clearTimeout(touchTimer);
-        touchTimer = null;
-      }
-      activeRow = null;
+  document.addEventListener('pointerdown', event => {
+    cancelPress();
+    suppressClick = null;
+    if (!event.isPrimary || event.button !== 0) return;
+    if (innerWidth >= 768 && event.pointerType !== 'touch') return;
+    const row = getRow(event);
+    if (!row || !selectionRegistry[row.dataset.type]) return;
+    const {clientX: x, clientY: y, pointerId} = event;
+    press = {x, y, pointerId, timer: setTimeout(() => {
+      if (!row.isConnected) return;
+      suppressClick = row;
+      toggleRow(row);
+      navigator.vibrate?.(18);
+    }, 500)};
+  }, {passive: true});
+
+  document.addEventListener('pointermove', event => {
+    if (press?.pointerId !== event.pointerId) return;
+    if (Math.abs(event.clientX - press.x) > 8 || Math.abs(event.clientY - press.y) > 8) cancelPress();
+  }, {passive: true});
+  document.addEventListener('pointerup', cancelPress);
+  document.addEventListener('pointercancel', cancelPress);
+  document.addEventListener('scroll', cancelPress, {capture: true, passive: true});
+
+  document.addEventListener('click', event => {
+    const row = getRow(event);
+    if (!row) return;
+    if (row === suppressClick) {
+      suppressClick = null;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      return;
     }
-  }
+    const entry = selectionRegistry[row.dataset.type];
+    if (!entry) return;
+    const mobile = innerWidth < 768 || event.pointerType === 'touch';
+    if (mobile && !entry.getSet().size &&
+        !event.target.closest('.avatar-badge-slot, .jadwal-mobile-card__number, .row-selection-hint')) return;
+    if (document.getSelection()?.toString()) return;
+    toggleRow(row);
+  }, true);
 
-  function handleEnd(e) {
-    if (touchTimer) {
-      clearTimeout(touchTimer);
-      touchTimer = null;
-    }
-    if (activeRow) {
-      const tr = activeRow;
-      activeRow = null;
-      
-      if (longPressed) {
-        e.preventDefault();
-        e.stopPropagation();
-        return;
-      }
+  document.addEventListener('keydown', event => {
+    if (event.key !== ' ' && event.key !== 'Enter') return;
+    const row = event.target;
+    if (!row.matches('.select-row-target')) return;
+    event.preventDefault();
+    toggleRow(row);
+  });
 
-      const type = tr.dataset.type;
-      const id = tr.dataset.id;
-      const set = getSelectionSet(type);
-      const toggle = getToggleFn(type);
-      
-      if (set && set.size > 0 && toggle) {
-        e.preventDefault();
-        e.stopPropagation();
-        const currentlySelected = set.has(String(id));
-        toggle(id, !currentlySelected);
-      }
-    }
-  }
-
-  document.addEventListener('touchstart', (e) => handleStart(e, true), { passive: false });
-  document.addEventListener('touchmove', (e) => handleMove(e, true), { passive: true });
-  document.addEventListener('touchend', handleEnd, { passive: false });
-
-  document.addEventListener('mousedown', (e) => handleStart(e, false));
-  document.addEventListener('mousemove', (e) => handleMove(e, false));
-  document.addEventListener('mouseup', handleEnd);
+  document.addEventListener('contextmenu', event => {
+    if (innerWidth < 768 && getRow(event)) event.preventDefault();
+  });
 })();
 
 // =====================================================

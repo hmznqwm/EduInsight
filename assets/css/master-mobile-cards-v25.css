@@ -12,50 +12,60 @@
   #view-data-prestasi tbody tr.mobile-action-card {
     display:grid !important; width:100% !important; box-sizing:border-box !important;
     margin:0 0 8px !important; padding:12px 13px !important;
-    border:1px solid #e5e7eb !important; border-radius:14px !important;
-    background:#fff !important; box-shadow:0 2px 8px rgba(15,23,42,.05) !important;
+    border:1px solid #e6eae7 !important; border-radius:14px !important;
+    background:#fff !important; box-shadow:0 2px 8px rgba(20,37,25,.05) !important;
     overflow:hidden !important; min-width:0 !important; cursor:default !important;
     -webkit-user-select:none; user-select:none; -webkit-tap-highlight-color:transparent;
     transition:transform .12s ease, box-shadow .12s ease, border-color .12s ease !important;
   }
-  #view-data-inventaris tbody tr.mobile-action-card { grid-template-columns:28px minmax(0,1fr) auto; grid-template-areas:"no name jumlah" "no lokasi jumlah"; column-gap:9px !important; row-gap:3px !important; }
-  #view-data-prestasi tbody tr.mobile-action-card { grid-template-columns:minmax(0,1fr) auto; grid-template-areas:"name tingkat" "lomba tingkat"; column-gap:9px !important; row-gap:3px !important; }
-  #view-data-inventaris tbody tr.mobile-longpress-active,
-  #view-data-prestasi tbody tr.mobile-longpress-active { transform:scale(.99) !important; border-color:#cbd5e1 !important; box-shadow:0 5px 14px rgba(15,23,42,.09) !important; }
+  #view-data-inventaris tbody tr.mobile-action-card { grid-template-columns:20px minmax(0,1fr) auto auto; grid-template-areas:"no name jumlah aksi" "no lokasi jumlah aksi"; column-gap:8px !important; row-gap:3px !important; }
+  #view-data-prestasi tbody tr.mobile-action-card { grid-template-columns:minmax(0,1fr) auto auto; grid-template-areas:"name tingkat aksi" "lomba tingkat aksi"; column-gap:8px !important; row-gap:3px !important; }
 
   /* Inventaris: hanya No, Nama Barang, Jumlah, Lokasi. */
   #view-data-inventaris tbody tr.mobile-action-card td:nth-child(1),
   #view-data-inventaris tbody tr.mobile-action-card td:nth-child(4),
   #view-data-inventaris tbody tr.mobile-action-card td:nth-child(5),
-  #view-data-inventaris tbody tr.mobile-action-card td:nth-child(7),
-  #view-data-inventaris tbody tr.mobile-action-card td:nth-child(9) { display:none !important; }
-  #view-data-inventaris tbody tr.mobile-action-card td:nth-child(2) { grid-area:no !important; display:flex !important; align-items:center !important; justify-content:center !important; padding:0 !important; font-size:10px !important; font-weight:700 !important; color:#94a3b8 !important; }
-  #view-data-inventaris tbody tr.mobile-action-card td:nth-child(3) { grid-area:name !important; display:block !important; min-width:0 !important; padding:0 !important; font-size:13px !important; font-weight:800 !important; color:#172033 !important; }
-  #view-data-inventaris tbody tr.mobile-action-card td:nth-child(3) .avatar-badge-slot { display:none !important; }
+  #view-data-inventaris tbody tr.mobile-action-card td:nth-child(7) { display:none !important; }
+  #view-data-inventaris tbody tr.mobile-action-card td:nth-child(2) { grid-area:no !important; display:flex !important; align-items:center !important; justify-content:center !important; padding:0 !important; font-size:10px !important; font-weight:700 !important; color:#ababab !important; }
+  #view-data-inventaris tbody tr.mobile-action-card td:nth-child(3) { grid-area:name !important; display:block !important; min-width:0 !important; padding:0 !important; font-size:13px !important; font-weight:800 !important; color:#292929 !important; }
   #view-data-inventaris tbody tr.mobile-action-card td:nth-child(3) .font-semibold { white-space:nowrap !important; overflow:hidden !important; text-overflow:ellipsis !important; display:block !important; }
-  #view-data-inventaris tbody tr.mobile-action-card td:nth-child(6) { grid-area:jumlah !important; display:flex !important; align-items:flex-start !important; justify-content:flex-end !important; min-width:0 !important; padding:0 !important; font-size:12px !important; font-weight:800 !important; color:#1b2a4a !important; white-space:nowrap !important; }
-  #view-data-inventaris tbody tr.mobile-action-card td:nth-child(8) { grid-area:lokasi !important; display:block !important; min-width:0 !important; padding:0 !important; font-size:10px !important; color:#64748b !important; white-space:nowrap !important; overflow:hidden !important; text-overflow:ellipsis !important; }
+  #view-data-inventaris tbody tr.mobile-action-card td:nth-child(6) { grid-area:jumlah !important; display:flex !important; align-items:flex-start !important; justify-content:flex-end !important; min-width:0 !important; padding:0 !important; font-size:12px !important; font-weight:800 !important; color:#434343 !important; white-space:nowrap !important; }
+  #view-data-inventaris tbody tr.mobile-action-card td:nth-child(8) { grid-area:lokasi !important; display:block !important; min-width:0 !important; padding:0 !important; font-size:10px !important; color:#7d7d7d !important; white-space:nowrap !important; overflow:hidden !important; text-overflow:ellipsis !important; }
 
   /* Prestasi: hanya Nama, Lomba, Tingkat. No dipertahankan sebagai nomor kecil. */
   #view-data-prestasi tbody tr.mobile-action-card td:nth-child(1),
   #view-data-prestasi tbody tr.mobile-action-card td:nth-child(2),
   #view-data-prestasi tbody tr.mobile-action-card td:nth-child(6),
-  #view-data-prestasi tbody tr.mobile-action-card td:nth-child(7),
-  #view-data-prestasi tbody tr.mobile-action-card td:nth-child(8) { display:none !important; }
-  #view-data-prestasi tbody tr.mobile-action-card td:nth-child(3) { grid-area:name !important; display:block !important; min-width:0 !important; padding:0 !important; font-size:13px !important; font-weight:800 !important; color:#172033 !important; }
-  #view-data-prestasi tbody tr.mobile-action-card td:nth-child(3) .avatar-badge-slot { display:none !important; }
+  #view-data-prestasi tbody tr.mobile-action-card td:nth-child(7) { display:none !important; }
+  #view-data-prestasi tbody tr.mobile-action-card td:nth-child(3) { grid-area:name !important; display:block !important; min-width:0 !important; padding:0 !important; font-size:13px !important; font-weight:800 !important; color:#292929 !important; }
   #view-data-prestasi tbody tr.mobile-action-card td:nth-child(3) .font-semibold { white-space:nowrap !important; overflow:hidden !important; text-overflow:ellipsis !important; display:block !important; }
-  #view-data-prestasi tbody tr.mobile-action-card td:nth-child(4) { grid-area:lomba !important; display:block !important; min-width:0 !important; padding:0 !important; font-size:10px !important; color:#64748b !important; white-space:nowrap !important; overflow:hidden !important; text-overflow:ellipsis !important; }
+  #view-data-prestasi tbody tr.mobile-action-card td:nth-child(4) { grid-area:lomba !important; display:block !important; min-width:0 !important; padding:0 !important; font-size:10px !important; color:#7d7d7d !important; white-space:nowrap !important; overflow:hidden !important; text-overflow:ellipsis !important; }
   #view-data-prestasi tbody tr.mobile-action-card td:nth-child(5) { grid-area:tingkat !important; display:flex !important; align-items:flex-start !important; justify-content:flex-end !important; min-width:0 !important; padding:0 !important; font-size:10px !important; white-space:nowrap !important; }
 
   html.dark #view-data-inventaris tbody tr.mobile-action-card,
-  html.dark #view-data-prestasi tbody tr.mobile-action-card { background:#111827 !important; border-color:#263249 !important; box-shadow:0 2px 8px rgba(0,0,0,.16) !important; }
+  html.dark #view-data-prestasi tbody tr.mobile-action-card { background:#17211b !important; border-color:#2d4234 !important; box-shadow:0 2px 8px rgba(0,0,0,.16) !important; }
   html.dark #view-data-inventaris tbody tr.mobile-action-card td:nth-child(3),
-  html.dark #view-data-prestasi tbody tr.mobile-action-card td:nth-child(3) { color:#f3f4f6 !important; }
-  html.dark #view-data-inventaris tbody tr.mobile-action-card td:nth-child(6) { color:#dbeafe !important; }
+  html.dark #view-data-prestasi tbody tr.mobile-action-card td:nth-child(3) { color:#f5f5f5 !important; }
+  html.dark #view-data-inventaris tbody tr.mobile-action-card td:nth-child(6) { color:#ececec !important; }
   html.dark #view-data-inventaris tbody tr.mobile-action-card td:nth-child(8),
-  html.dark #view-data-prestasi tbody tr.mobile-action-card td:nth-child(4) { color:#9ca3af !important; }
-  html.dark #view-data-prestasi tbody tr.mobile-action-card td:nth-child(5) span { background:#2b3344 !important; color:#fde68a !important; }
+  html.dark #view-data-prestasi tbody tr.mobile-action-card td:nth-child(4) { color:#a8a8a8 !important; }
+  html.dark #view-data-prestasi tbody tr.mobile-action-card td:nth-child(5) span { background:#303f35 !important; color:#fde68a !important; }
+
+  #view-data-inventaris tbody tr.mobile-action-card td:nth-child(9),
+  #view-data-prestasi tbody tr.mobile-action-card td:nth-child(8) {
+    display:block !important; grid-area:aksi; width:auto !important; padding:0 !important;
+  }
+
+  .mobile-action-card td:last-child .btn-aksi-tabel { display:none !important; }
+
+  .mobile-action-card .mobile-master-menu {
+    display:inline-grid; place-items:center; width:32px; min-height:36px;
+    border-radius:0.5rem; color:inherit;
+  }
+}
+
+@media (min-width: 768px) {
+  .mobile-master-menu { display:none; }
 }
 
 
@@ -71,9 +81,9 @@
     width: max-content !important;
     max-width: calc(100vw - 16px) !important;
     background: #fff !important;
-    border: 1px solid #e5e7eb !important;
+    border: 1px solid #e6eae7 !important;
     border-radius: 13px !important;
-    box-shadow: 0 8px 24px rgba(15,23,42,.16) !important;
+    box-shadow: 0 8px 24px rgba(20,37,25,.16) !important;
     opacity: 0 !important;
     transform: translateY(4px) scale(.97) !important;
     transition: opacity .12s ease, transform .12s ease !important;
@@ -84,24 +94,24 @@
     width: 34px !important; height: 34px !important; min-width:34px !important;
     padding:0 !important; margin:0 !important; border:0 !important; border-radius:9px !important;
     display:flex !important; align-items:center !important; justify-content:center !important;
-    background:transparent !important; color:#475569 !important; font-size:13px !important;
+    background:transparent !important; color:#5d5d5d !important; font-size:13px !important;
     box-shadow:none !important; outline:none !important;
   }
-  .mobile-master-action-popup button:active { transform:scale(.92) !important; background:#f1f5f9 !important; }
+  .mobile-master-action-popup button:active { transform:scale(.92) !important; background:#f3f7f4 !important; }
   .mobile-master-action-popup button[data-action="delete"] { color:#dc2626 !important; }
-  .mobile-master-action-popup button[data-action="cancel"] { color:#94a3b8 !important; }
-  html.dark .mobile-master-action-popup { background:#111827 !important; border-color:#263249 !important; box-shadow:0 8px 24px rgba(0,0,0,.35) !important; }
-  html.dark .mobile-master-action-popup button { color:#cbd5e1 !important; }
-  html.dark .mobile-master-action-popup button:active { background:#1f2937 !important; }
+  .mobile-master-action-popup button[data-action="cancel"] { color:#ababab !important; }
+  html.dark .mobile-master-action-popup { background:#17211b !important; border-color:#2d4234 !important; box-shadow:0 8px 24px rgba(0,0,0,.35) !important; }
+  html.dark .mobile-master-action-popup button { color:#d9d9d9 !important; }
+  html.dark .mobile-master-action-popup button:active { background:#243228 !important; }
   html.dark .mobile-master-action-popup button[data-action="delete"] { color:#f87171 !important; }
   .mobile-master-detail-popup { border-radius:16px !important; }
   .mobile-master-detail-grid { display:grid; grid-template-columns:1fr; gap:8px; text-align:left; }
-  .mobile-master-detail-grid > div { display:flex; justify-content:space-between; gap:12px; padding:8px 0; border-bottom:1px solid #eef2f7; }
+  .mobile-master-detail-grid > div { display:flex; justify-content:space-between; gap:12px; padding:8px 0; border-bottom:1px solid #f0f5f1; }
   .mobile-master-detail-grid > div:last-child { border-bottom:0; }
-  .mobile-master-detail-grid span { font-size:11px; color:#94a3b8; }
-  .mobile-master-detail-grid strong { font-size:12px; color:#172033; text-align:right; overflow-wrap:anywhere; }
-  html.dark .mobile-master-detail-grid > div { border-color:#263249; }
-  html.dark .mobile-master-detail-grid strong { color:#f3f4f6; }
+  .mobile-master-detail-grid span { font-size:11px; color:#ababab; }
+  .mobile-master-detail-grid strong { font-size:12px; color:#292929; text-align:right; overflow-wrap:anywhere; }
+  html.dark .mobile-master-detail-grid > div { border-color:#2d4234; }
+  html.dark .mobile-master-detail-grid strong { color:#f5f5f5; }
 }
 
 /* V25 - Detail popup: close button gets its own space, never overlaps content. */
@@ -130,10 +140,10 @@
     line-height: 1 !important;
     font-size: 20px !important;
     z-index: 3 !important;
-    background: rgba(148,163,184,.10) !important;
-    color: #64748b !important;
+    background: rgba(155,177,162,.10) !important;
+    color: #7d7d7d !important;
   }
-  .mobile-master-detail-popup .swal2-close:hover { background: rgba(148,163,184,.18) !important; }
+  .mobile-master-detail-popup .swal2-close:hover { background: rgba(155,177,162,.18) !important; }
   .mobile-master-detail-popup .swal2-html-container {
     margin: 0 !important;
     padding: 0 !important;
@@ -146,14 +156,14 @@
     box-sizing: border-box !important;
   }
   html.dark .mobile-master-detail-popup .swal2-close {
-    background: rgba(148,163,184,.14) !important;
-    color: #cbd5e1 !important;
+    background: rgba(155,177,162,.14) !important;
+    color: #d9d9d9 !important;
   }
 }
 /* JADWAL ADMIN MOBILE V26 */
-.jadwal-mobile-card{display:flex;flex-direction:column;gap:10px;width:100%;box-sizing:border-box;padding:13px 14px;border:1px solid #e5e7eb;border-radius:14px;background:#fff;box-shadow:0 1px 5px rgba(15,23,42,.06);overflow:hidden;min-width:0}
+.jadwal-mobile-card{display:flex;flex-direction:column;gap:10px;width:100%;box-sizing:border-box;padding:13px 14px;border:1px solid #e6eae7;border-radius:14px;background:#fff;box-shadow:0 1px 5px rgba(20,37,25,.06);overflow:hidden;min-width:0}
 .jadwal-mobile-card__top,.jadwal-mobile-card__title,.jadwal-mobile-card__meta,.jadwal-mobile-card__bottom{display:flex;align-items:center;min-width:0}
-.jadwal-mobile-card__top{justify-content:space-between;gap:10px}.jadwal-mobile-card__title{gap:9px;flex:1}.jadwal-mobile-card__number{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;flex:0 0 28px;border-radius:9px;background:#e8ecf4;color:#1b2a4a;font-size:11px;font-weight:800}.jadwal-mobile-card__subject{font-size:14px;font-weight:800;color:#111827;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}.jadwal-mobile-card__edit{display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;flex:0 0 32px;border:1px solid #dbe2ef;border-radius:9px;background:#f8fafc;color:#1b2a4a;cursor:pointer;touch-action:manipulation}.jadwal-mobile-card__meta{gap:8px;flex-wrap:wrap;color:#64748b;font-size:11px}.jadwal-mobile-card__meta span,.jadwal-mobile-card__bottom span{display:inline-flex;align-items:center;gap:5px;min-width:0}.jadwal-mobile-card__meta i,.jadwal-mobile-card__bottom i{font-size:10px;opacity:.7}.jadwal-mobile-card__bottom{justify-content:space-between;gap:10px;padding-top:9px;border-top:1px solid #f1f5f9;color:#64748b;font-size:11px}.jadwal-mobile-card__bottom span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.jadwal-mobile-card__class{padding:4px 8px;border-radius:7px;background:#e8ecf4;color:#152238;font-weight:800;flex:0 0 auto}html.dark .jadwal-mobile-card{background:#1f2937;border-color:#374151;box-shadow:0 2px 8px rgba(0,0,0,.18)}html.dark .jadwal-mobile-card__subject{color:#f3f4f6}html.dark .jadwal-mobile-card__number,html.dark .jadwal-mobile-card__class{background:#26324a;color:#cddaf2}html.dark .jadwal-mobile-card__edit{background:#273449;border-color:#3b4a63;color:#cddaf2}html.dark .jadwal-mobile-card__bottom{border-color:#374151}
+.jadwal-mobile-card__top{justify-content:space-between;gap:10px}.jadwal-mobile-card__title{gap:9px;flex:1}.jadwal-mobile-card__number{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;flex:0 0 28px;border-radius:9px;background:#e8f1e9;color:#434343;font-size:11px;font-weight:800}.jadwal-mobile-card__subject{font-size:14px;font-weight:800;color:#1e1e1e;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}.jadwal-mobile-card__edit{display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;flex:0 0 32px;border:1px solid #dfebe3;border-radius:9px;background:#f9fbfa;color:#434343;cursor:pointer;touch-action:manipulation}.jadwal-mobile-card__meta{gap:8px;flex-wrap:wrap;color:#7d7d7d;font-size:11px}.jadwal-mobile-card__meta span,.jadwal-mobile-card__bottom span{display:inline-flex;align-items:center;gap:5px;min-width:0}.jadwal-mobile-card__meta i,.jadwal-mobile-card__bottom i{font-size:10px;opacity:.7}.jadwal-mobile-card__bottom{justify-content:space-between;gap:10px;padding-top:9px;border-top:1px solid #f3f7f4;color:#7d7d7d;font-size:11px}.jadwal-mobile-card__bottom span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.jadwal-mobile-card__class{padding:4px 8px;border-radius:7px;background:#e8f1e9;color:#313131;font-weight:800;flex:0 0 auto}html.dark .jadwal-mobile-card{background:#243228;border-color:#3c4c41;box-shadow:0 2px 8px rgba(0,0,0,.18)}html.dark .jadwal-mobile-card__subject{color:#f5f5f5}html.dark .jadwal-mobile-card__number,html.dark .jadwal-mobile-card__class{background:#2d4334;color:#e5e5e5}html.dark .jadwal-mobile-card__edit{background:#2e4234;border-color:#435b4b;color:#e5e5e5}html.dark .jadwal-mobile-card__bottom{border-color:#3c4c41}
 @media (min-width:768px){#jadwalMobileCards{display:none!important}}
 
 /* V27: jadwal admin responsive visibility - explicit because generated md utilities may be global */
@@ -237,8 +247,7 @@
     touch-action:pan-y !important;
   }
   #view-profil-guru #tbody-guruprofil tr.select-row-target.selected-row{
-    background-color:rgba(27,42,74,.08) !important;
-    box-shadow:inset 4px 0 0 #1b2a4a !important;
+    background-color:rgba(20,83,45,.08) !important;
   }
   #view-profil-guru #tbody-guruprofil .chk-guruprofil,
   #view-profil-guru #checkAllProfilGuru,

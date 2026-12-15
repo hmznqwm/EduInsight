@@ -1,5 +1,8 @@
-# Lindungi file sensitif (.env, .git, .sql, .md, .log, .bak) dari akses HTTP publik
-<FilesMatch "^(\.env(\..*)?|\.git.*|.*\.(sql|md|log|bak))$">
+# Nonaktifkan directory listing
+Options -Indexes
+
+# Lindungi file sensitif (.env, .git, .sql, .md, .log, .bak, config build) dari akses HTTP publik
+<FilesMatch "^(\.env(\..*)?|\.git.*|package(-lock)?\.json|tailwind\.config\.js|.*\.(sql|md|log|bak))$">
     <IfModule mod_authz_core.c>
         Require all denied
     </IfModule>
@@ -14,8 +17,8 @@
     Header set X-Frame-Options "SAMEORIGIN"
     Header set X-XSS-Protection "1; mode=block"
     Header set Referrer-Policy "strict-origin-when-cross-origin"
-    Header set Permissions-Policy "geolocation=(), microphone=(self), camera=(self)"
-    Header set Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://cdn.jsdelivr.net https://cdnjs.cloudflare.com https://cdn.sheetjs.com https://accounts.google.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdnjs.cloudflare.com; font-src 'self' data: https://fonts.gstatic.com https://cdnjs.cloudflare.com; img-src 'self' data: blob: https:; connect-src 'self' https://accounts.google.com https://oauth2.googleapis.com https://www.googleapis.com; frame-src 'self' https://accounts.google.com; object-src 'none'; base-uri 'self';"
+    Header set Permissions-Policy "geolocation=(self), microphone=(self), camera=(self)"
+    Header set Content-Security-Policy "default-src 'self'; script-src 'self' https://cdn.jsdelivr.net https://cdnjs.cloudflare.com https://cdn.sheetjs.com https://accounts.google.com; script-src-attr 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdnjs.cloudflare.com; font-src 'self' data: https://fonts.gstatic.com https://cdnjs.cloudflare.com; img-src 'self' data: blob: https:; connect-src 'self' https://accounts.google.com https://oauth2.googleapis.com https://www.googleapis.com; frame-src 'self' https://accounts.google.com; object-src 'none'; base-uri 'self';"
     
     <IfModule mod_ssl.c>
         Header set Strict-Transport-Security "max-age=31536000; includeSubDomains"

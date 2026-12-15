@@ -25,13 +25,13 @@
             <div class="w-full sm:flex-1 min-w-0">
                 <!-- Filter khusus TAB SISWA -->
                 <div id="toolbarRekapSiswa" class="w-full">
-                    <div class="grid grid-cols-2 sm:grid-cols-4 sm:flex sm:flex-row sm:flex-nowrap sm:items-center gap-2 w-full sm:justify-end">
-                        <div id="wrapRekapKelas" class="sm:flex-1 sm:min-w-[90px] sm:max-w-[160px]">
-                            <select id="rekapKelas" onchange="loadDataRekapBulanan()" class="w-full bg-gray-50 dark:bg-gray-700 border border-gray-200 dark:border-gray-600 text-gray-700 dark:text-gray-200 text-xs rounded-lg p-2 font-bold focus:ring-[#5b7aaa] shadow-sm cursor-pointer">
+                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 w-full">
+                        <div id="wrapRekapKelas" class="min-w-0">
+                            <select id="rekapKelas" onchange="loadDataRekapBulanan()" class="w-full h-[34px] bg-gray-50 dark:bg-gray-700 border border-gray-200 dark:border-gray-600 text-gray-700 dark:text-gray-200 text-xs rounded-lg px-2.5 font-bold focus:ring-[#4a7456] shadow-sm cursor-pointer">
                                 <option value="">-- Pilih Kelas --</option>
                             </select>
                         </div>
-                        <select id="rekapBulan" onchange="loadDataRekapBulanan()" class="w-full sm:flex-1 sm:min-w-[90px] sm:max-w-[140px] bg-gray-50 dark:bg-gray-700 border border-gray-200 dark:border-gray-600 text-gray-700 dark:text-gray-200 text-xs rounded-lg p-2 font-bold focus:ring-[#5b7aaa] shadow-sm cursor-pointer">
+                        <select id="rekapBulan" onchange="loadDataRekapBulanan()" class="w-full h-[34px] bg-gray-50 dark:bg-gray-700 border border-gray-200 dark:border-gray-600 text-gray-700 dark:text-gray-200 text-xs rounded-lg px-2.5 font-bold focus:ring-[#4a7456] shadow-sm cursor-pointer">
                             <option value="0">Januari</option>
                             <option value="1">Februari</option>
                             <option value="2">Maret</option>
@@ -45,20 +45,20 @@
                             <option value="10">November</option>
                             <option value="11">Desember</option>
                         </select>
-                        <select id="rekapTahun" onchange="loadDataRekapBulanan()" class="w-full sm:flex-1 sm:min-w-[70px] sm:max-w-[100px] bg-gray-50 dark:bg-gray-700 border border-gray-200 dark:border-gray-600 text-gray-700 dark:text-gray-200 text-xs rounded-lg p-2 font-bold focus:ring-[#5b7aaa] shadow-sm cursor-pointer">
+                        <select id="rekapTahun" onchange="loadDataRekapBulanan()" class="w-full h-[34px] bg-gray-50 dark:bg-gray-700 border border-gray-200 dark:border-gray-600 text-gray-700 dark:text-gray-200 text-xs rounded-lg px-2.5 font-bold focus:ring-[#4a7456] shadow-sm cursor-pointer">
                         </select>
-                        <button onclick="exportRekapBulananExcel()" id="btnExportRekap" class="w-full sm:w-auto sm:shrink-0 bg-[#1b2a4a] dark:bg-blue-600 text-white px-3 py-2 rounded-lg text-xs font-bold hover:bg-[#152238] dark:hover:bg-blue-700 transition shadow-sm flex items-center justify-center gap-1.5 whitespace-nowrap col-span-2 sm:col-span-1">
+                        <button onclick="exportRekapBulananExcel()" id="btnExportRekap" class="w-full h-[34px] bg-[#14532d] dark:bg-blue-600 text-white px-3 rounded-lg text-xs font-bold hover:bg-[#123c25] dark:hover:bg-blue-700 transition shadow-sm flex items-center justify-center gap-1.5 whitespace-nowrap">
                             <i class="fas fa-file-excel"></i> <span>Export</span>
                         </button>
                     </div>
                 </div>
                 <!-- Filter khusus TAB GURU (terpisah dari tab Siswa) -->
                 <div id="toolbarRekapGuru" class="hidden w-full">
-                    <div class="grid grid-cols-2 sm:grid-cols-4 sm:flex sm:flex-row sm:flex-nowrap sm:items-center gap-2 w-full sm:justify-end">
-                        <select id="rekapKelasGuru" onchange="loadDataRekapBulananGuru()" class="w-full sm:flex-1 sm:min-w-[90px] sm:max-w-[160px] bg-gray-50 dark:bg-gray-700 border border-gray-200 dark:border-gray-600 text-gray-700 dark:text-gray-200 text-xs rounded-lg p-2 font-bold focus:ring-[#5b7aaa] shadow-sm cursor-pointer">
+                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 w-full">
+                        <select id="rekapKelasGuru" onchange="loadDataRekapBulananGuru()" class="w-full h-[34px] bg-gray-50 dark:bg-gray-700 border border-gray-200 dark:border-gray-600 text-gray-700 dark:text-gray-200 text-xs rounded-lg px-2.5 font-bold focus:ring-[#4a7456] shadow-sm cursor-pointer">
                             <option value="">-- Semua Kelas --</option>
                         </select>
-                        <select id="rekapBulanGuru" onchange="loadDataRekapBulananGuru()" class="w-full sm:flex-1 sm:min-w-[90px] sm:max-w-[140px] bg-gray-50 dark:bg-gray-700 border border-gray-200 dark:border-gray-600 text-gray-700 dark:text-gray-200 text-xs rounded-lg p-2 font-bold focus:ring-[#5b7aaa] shadow-sm cursor-pointer">
+                        <select id="rekapBulanGuru" onchange="loadDataRekapBulananGuru()" class="w-full h-[34px] bg-gray-50 dark:bg-gray-700 border border-gray-200 dark:border-gray-600 text-gray-700 dark:text-gray-200 text-xs rounded-lg px-2.5 font-bold focus:ring-[#4a7456] shadow-sm cursor-pointer">
                             <option value="0">Januari</option>
                             <option value="1">Februari</option>
                             <option value="2">Maret</option>
@@ -72,9 +72,9 @@
                             <option value="10">November</option>
                             <option value="11">Desember</option>
                         </select>
-                        <select id="rekapTahunGuru" onchange="loadDataRekapBulananGuru()" class="w-full sm:flex-1 sm:min-w-[70px] sm:max-w-[100px] bg-gray-50 dark:bg-gray-700 border border-gray-200 dark:border-gray-600 text-gray-700 dark:text-gray-200 text-xs rounded-lg p-2 font-bold focus:ring-[#5b7aaa] shadow-sm cursor-pointer">
+                        <select id="rekapTahunGuru" onchange="loadDataRekapBulananGuru()" class="w-full h-[34px] bg-gray-50 dark:bg-gray-700 border border-gray-200 dark:border-gray-600 text-gray-700 dark:text-gray-200 text-xs rounded-lg px-2.5 font-bold focus:ring-[#4a7456] shadow-sm cursor-pointer">
                         </select>
-                        <button onclick="exportRekapBulananExcel()" id="btnExportRekapGuru" class="w-full sm:w-auto sm:shrink-0 bg-[#1b2a4a] dark:bg-blue-600 text-white px-3 py-2 rounded-lg text-xs font-bold hover:bg-[#152238] dark:hover:bg-blue-700 transition shadow-sm flex items-center justify-center gap-1.5 whitespace-nowrap col-span-2 sm:col-span-1">
+                        <button onclick="exportRekapBulananExcel()" id="btnExportRekapGuru" class="w-full h-[34px] bg-[#14532d] dark:bg-blue-600 text-white px-3 rounded-lg text-xs font-bold hover:bg-[#123c25] dark:hover:bg-blue-700 transition shadow-sm flex items-center justify-center gap-1.5 whitespace-nowrap">
                             <i class="fas fa-file-excel"></i> <span>Export</span>
                         </button>
                     </div>
@@ -83,11 +83,11 @@
         </div>
         <div class="flex border-b border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-700/50">
             <button id="tabRekapBulananSiswa" onclick="switchRekapBulananTab('siswa')"
-                class="px-5 py-2.5 text-xs font-bold border-b-2 border-[#1b2a4a] dark:border-blue-400 text-[#152238] dark:text-blue-300 bg-white dark:bg-gray-800 transition">
+                class="px-5 py-2.5 text-xs font-bold border-b-2 border-[#14532d] dark:border-blue-400 text-[#313131] dark:text-blue-300 bg-white dark:bg-gray-800 transition">
                 <i class="fas fa-user-graduate mr-1"></i> Siswa
             </button>
             <button id="tabRekapBulananGuru" onclick="switchRekapBulananTab('guru')"
-                class="px-5 py-2.5 text-xs font-bold border-b-2 border-transparent text-gray-500 dark:text-gray-400 hover:text-[#152238] dark:hover:text-blue-300 transition">
+                class="px-5 py-2.5 text-xs font-bold border-b-2 border-transparent text-gray-500 dark:text-gray-400 hover:text-[#313131] dark:hover:text-blue-300 transition">
                 <i class="fas fa-chalkboard-teacher mr-1"></i> Guru
             </button>
         </div>
@@ -102,6 +102,13 @@
                     </tbody>
                 </table>
             </div>
+            <div id="footer-rekap-bulanan" class="hidden p-4 border-t border-gray-100 dark:border-gray-700 bg-[#f5faf7]/30 dark:bg-gray-800/50 [&:not(.hidden)]:flex flex-wrap gap-2 justify-between items-center text-xs text-[#696969] dark:text-gray-400">
+                <span id="info-rekap-bulanan" class="font-medium"></span>
+                <div class="flex gap-1.5">
+                    <button type="button" id="btn-prev-rekap-bulanan" onclick="rekapBulananChangePage('siswa', -1)" class="inline-flex items-center gap-1 bg-white dark:bg-gray-700 border border-[#d4e4d7] dark:border-gray-600 hover:bg-[#f5faf7] dark:hover:bg-gray-600 text-[#313131] dark:text-gray-200 px-3 py-1.5 rounded-xl text-xs font-bold transition disabled:opacity-40"><i class="fas fa-chevron-left text-[9px]"></i> Prev</button>
+                    <button type="button" id="btn-next-rekap-bulanan" onclick="rekapBulananChangePage('siswa', 1)" class="inline-flex items-center gap-1 bg-white dark:bg-gray-700 border border-[#d4e4d7] dark:border-gray-600 hover:bg-[#f5faf7] dark:hover:bg-gray-600 text-[#313131] dark:text-gray-200 px-3 py-1.5 rounded-xl text-xs font-bold transition disabled:opacity-40">Next <i class="fas fa-chevron-right text-[9px]"></i></button>
+                </div>
+            </div>
         </div>
         <div id="panelRekapBulananGuru" class="hidden">
             <div class="overflow-x-auto relative">
@@ -113,6 +120,13 @@
                         <tr><td class="p-10 text-center text-gray-400 dark:text-gray-500" colspan="10"><i class="fas fa-filter mr-2"></i>Pilih filter (bulan / tahun) — rekap akan tampil otomatis.</td></tr>
                     </tbody>
                 </table>
+            </div>
+            <div id="footer-rekap-bulanan-guru" class="hidden p-4 border-t border-gray-100 dark:border-gray-700 bg-[#f5faf7]/30 dark:bg-gray-800/50 [&:not(.hidden)]:flex flex-wrap gap-2 justify-between items-center text-xs text-[#696969] dark:text-gray-400">
+                <span id="info-rekap-bulanan-guru" class="font-medium"></span>
+                <div class="flex gap-1.5">
+                    <button type="button" id="btn-prev-rekap-bulanan-guru" onclick="rekapBulananChangePage('guru', -1)" class="inline-flex items-center gap-1 bg-white dark:bg-gray-700 border border-[#d4e4d7] dark:border-gray-600 hover:bg-[#f5faf7] dark:hover:bg-gray-600 text-[#313131] dark:text-gray-200 px-3 py-1.5 rounded-xl text-xs font-bold transition disabled:opacity-40"><i class="fas fa-chevron-left text-[9px]"></i> Prev</button>
+                    <button type="button" id="btn-next-rekap-bulanan-guru" onclick="rekapBulananChangePage('guru', 1)" class="inline-flex items-center gap-1 bg-white dark:bg-gray-700 border border-[#d4e4d7] dark:border-gray-600 hover:bg-[#f5faf7] dark:hover:bg-gray-600 text-[#313131] dark:text-gray-200 px-3 py-1.5 rounded-xl text-xs font-bold transition disabled:opacity-40">Next <i class="fas fa-chevron-right text-[9px]"></i></button>
+                </div>
             </div>
         </div>
     </div>

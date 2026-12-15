@@ -5,21 +5,21 @@
                               <div class="p-4 border-b border-gray-100 bg-white">
                                   <h3 class="font-bold text-sm text-gray-800">Scan QR Absensi</h3>
                                   <p class="text-gray-400 text-[10px] mt-0.5">Scan semua siswa → Submit sekaligus</p>
-                                  <div id="scannerMapelInfo" class="hidden mt-2 bg-[#e8ecf4] rounded-lg px-3 py-1.5 text-xs font-semibold text-[#152238]"></div>
+                                  <div id="scannerMapelInfo" class="hidden mt-2 bg-[#e8f1e9] rounded-lg px-3 py-1.5 text-xs font-semibold text-[#313131]"></div>
                               </div>
                               <div class="px-4 pt-4 pb-2 border-b border-gray-100">
                                   <div id="mapelPickerWrap"></div>
                               </div>
                               <div class="p-4 space-y-3">
                                   <button onclick="openCameraPopup()"
-                                      class="w-full bg-[#1b2a4a] hover:bg-[#152238] active:scale-95 text-white py-3 rounded-xl font-bold text-sm transition flex items-center justify-center gap-2 shadow-md shadow-[#b8c4d8]">
+                                      class="w-full bg-[#14532d] hover:bg-[#123c25] active:scale-95 text-white py-3 rounded-xl font-bold text-sm transition flex items-center justify-center gap-2 shadow-md shadow-[#bed2c4]">
                                       <i class="fas fa-video text-lg"></i>
                                       <span>Buka Kamera Live</span>
                                   </button>
                                   <p class="text-[10px] text-center text-gray-400">Membuka kamera langsung di halaman ini</p>
                                   <div id="scanCacheStatus" class="hidden text-xs text-center py-1"></div>
-                                  <div id="pollingStatus" class="hidden bg-[#e8ecf4] border border-[#b8c4d8] rounded-xl p-3 text-center">
-                                      <div class="flex items-center justify-center gap-2 text-[#152238] text-xs font-bold">
+                                  <div id="pollingStatus" class="hidden bg-[#e8f1e9] border border-[#bed2c4] rounded-xl p-3 text-center">
+                                      <div class="flex items-center justify-center gap-2 text-[#313131] text-xs font-bold">
                                           <i class="fas fa-circle-notch fa-spin"></i>
                                           <span>Menunggu hasil scan dari kamera...</span>
                                       </div>
@@ -36,7 +36,7 @@
                                       <label class="block text-[10px] font-bold text-gray-500 uppercase tracking-wider mb-2">Input Id Manual</label>
                                       <div class="flex gap-2">
                                           <input type="number" id="manualNisn" placeholder="Ketik Nomor Id..."
-                                              class="flex-1 border border-gray-200 bg-gray-50 rounded-xl px-4 py-3 text-sm focus:ring-2 focus:ring-[#a0b0cc] focus:border-[#5b7aaa] focus:bg-white outline-none transition"
+                                              class="flex-1 border border-gray-200 bg-gray-50 rounded-xl px-4 py-3 text-sm focus:ring-2 focus:ring-[#a9c3b1] focus:border-[#4a7456] focus:bg-white outline-none transition"
                                               onkeydown="if(event.key==='Enter') submitManualNisn()" autocomplete="off">
                                           <button onclick="submitManualNisn()" class="bg-gray-900 hover:bg-black text-white px-4 py-3 rounded-xl text-sm font-bold transition shadow-sm">
                                               <i class="fas fa-check"></i>
@@ -65,7 +65,7 @@
                                   <p class="text-gray-400 text-[10px]">Scan semua siswa, lalu klik Kirim</p>
                               </div>
                               <div class="flex items-center gap-2">
-                                  <span id="scanCountBadge" class="bg-[#e8ecf4] text-[#152238] text-xs font-bold px-3 py-1.5 rounded-full">0 Siswa</span>
+                                  <span id="scanCountBadge" class="bg-[#e8f1e9] text-[#313131] text-xs font-bold px-3 py-1.5 rounded-full">0 Siswa</span>
                                   <button onclick="resetScanTable()" title="Kosongkan antrian" class="w-8 h-8 bg-gray-100 hover:bg-gray-200 rounded-lg flex items-center justify-center transition text-gray-500 hover:text-gray-700">
                                       <i class="fas fa-trash-alt text-xs"></i>
                                   </button>

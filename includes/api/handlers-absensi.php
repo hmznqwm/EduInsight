@@ -37,6 +37,7 @@ switch ($action) {
                 $ins = $pdo->prepare("INSERT INTO absensi (tanggal, nisn, nama, kelas, jam_datang, status, keterangan_waktu, mata_pelajaran) VALUES (?, ?, ?, ?, ?, 'Hadir', ?, ?)");
                 $ket = (strtotime($jamNow) > strtotime('07:30:00')) ? 'Terlambat' : 'Tepat Waktu';
                 $ins->execute([$tanggal, $nisn, $siswa['nama'], $siswa['kelas'], $jamNow, $ket, $mapelScan]);
+                createNotification($pdo, 'user', $nisn, 'absensi', 'Absensi Masuk Tercatat', "Anda tercatat Hadir masuk pada {$tanggal} pukul {$jamNow} ({$ket}).", 'Sistem Absensi');
 
                 sendJson([
                     'success' => true,
@@ -49,6 +50,7 @@ switch ($action) {
             } else {
                 $upd = $pdo->prepare("UPDATE absensi SET jam_pulang = ? WHERE id = ?");
                 $upd->execute([$jamNow, $absen['id']]);
+                createNotification($pdo, 'user', $nisn, 'absensi', 'Absensi Pulang Tercatat', "Anda tercatat Pulang pada {$tanggal} pukul {$jamNow}.", 'Sistem Absensi');
 
                 sendJson([
                     'success' => true,
@@ -62,41 +64,374 @@ switch ($action) {
             break;
 
         case 'scanAbsensiGuru':
-            // PERBAIKAN KEAMANAN: wajib sesi valid
-            requireAuth($pdo, $input, ['admin', 'guru', 'walikelas', 'scanner']);
-            $nip = trim($input['nip'] ?? '');
-            $tanggal = $input['tanggal'] ?? date('Y-m-d');
-            $jamNow = date('H:i:s');
+        case 'scanUniversal':
+            $scanSession = requireAuth($pdo, $input, ['admin', 'guru', 'walikelas', 'kepsek', 'scanner']);
+            $guruOnly = $action === 'scanAbsensiGuru';
+            $studentOnly = in_array($scanSession['role'], ['guru', 'walikelas'], true);
+            if ($guruOnly && $studentOnly) {
+                sendJson(['success' => false, 'message' => 'Akun guru hanya dapat memindai QR absensi siswa.']);
+            }
+            $kode = trim((string)($input['kode'] ?? $input['nisn'] ?? $input['nip'] ?? ''));
+            $kodeClean = preg_replace('/[^a-zA-Z0-9]/', '', $kode);
+            $now = attendanceNow();
+            $tanggal = $now->format('Y-m-d');
+            $jamNow = $now->format('H:i:s');
+            $dayN = (int)$now->format('N');
 
-            $stmt = $pdo->prepare("SELECT * FROM profil_guru WHERE nip = ?");
-            $stmt->execute([$nip]);
-            $guru = $stmt->fetch();
-            if (!$guru) {
-                sendJson(['success' => false, 'message' => 'NIP Guru tidak terdaftar']);
+            if ($kodeClean === '') {
+                sendJson(['success' => false, 'message' => 'ID / QR tidak boleh kosong.']);
             }
 
-            $chk = $pdo->prepare("SELECT * FROM absensi_guru WHERE tanggal = ? AND nip = ?");
-            $chk->execute([$tanggal, $nip]);
-            $absen = $chk->fetch();
+            $scanCfg = $pdo->query(
+                "SELECT key_name, value_name FROM konfigurasi
+                 WHERE key_name IN ('jadwal_harian', 'scan_time_enabled', 'scan_masuk_mulai', 'scan_masuk_akhir',
+                                    'scan_pulang_mulai', 'scan_pulang_akhir', 'gps_radius_enabled',
+                                    'gps_lat', 'gps_lng', 'gps_radius_meters')"
+            )->fetchAll(PDO::FETCH_KEY_PAIR);
+            $weeklySchedule = (array)json_decode($scanCfg['jadwal_harian'] ?? '[]', true);
+            $daySchedule = $weeklySchedule[$dayN] ?? [];
+            $holidayCheck = $pdo->prepare("SELECT 1 FROM hari_libur WHERE tanggal = ? LIMIT 1");
+            $holidayCheck->execute([$tanggal]);
+            if (attendanceWeeklyHoliday($weeklySchedule, $dayN) || $holidayCheck->fetchColumn()) {
+                sendJson(['success' => false, 'isHoliday' => true, 'message' => 'Scan absensi ditutup karena hari ini libur di Kelola Absensi.']);
+            }
 
-            if (!$absen) {
-                $ins = $pdo->prepare("INSERT INTO absensi_guru (tanggal, nip, nama_guru, jam_masuk, status) VALUES (?, ?, ?, ?, 'Hadir')");
-                $ins->execute([$tanggal, $nip, $guru['nama_guru'], $jamNow]);
-                sendJson(['success' => true, 'message' => "Absen Masuk Guru Berhasil: {$guru['nama_guru']}", 'type' => 'masuk']);
-            } else {
-                $upd = $pdo->prepare("UPDATE absensi_guru SET jam_pulang = ? WHERE id = ?");
+            // Cek pembatasan radius GPS jika diaktifkan
+            if (($scanCfg['gps_radius_enabled'] ?? '0') === '1') {
+                $latOptions = ['options' => ['min_range' => -90, 'max_range' => 90]];
+                $lngOptions = ['options' => ['min_range' => -180, 'max_range' => 180]];
+                $targetLat = filter_var($scanCfg['gps_lat'] ?? null, FILTER_VALIDATE_FLOAT, $latOptions);
+                $targetLng = filter_var($scanCfg['gps_lng'] ?? null, FILTER_VALIDATE_FLOAT, $lngOptions);
+                $maxRadius = filter_var($scanCfg['gps_radius_meters'] ?? 100, FILTER_VALIDATE_FLOAT, [
+                    'options' => ['min_range' => 10, 'max_range' => 10000],
+                ]);
+                if ($targetLat === false || $targetLng === false || $maxRadius === false) {
+                    sendJson(['success' => false, 'gpsError' => true, 'message' => 'Lokasi sekolah belum valid. Minta admin memeriksa Pengaturan GPS.']);
+                }
+                $userLat = filter_var($input['lat'] ?? null, FILTER_VALIDATE_FLOAT, $latOptions);
+                $userLng = filter_var($input['lng'] ?? null, FILTER_VALIDATE_FLOAT, $lngOptions);
+
+                if ($userLat === false || $userLng === false) {
+                    sendJson([
+                        'success' => false,
+                        'gpsError' => true,
+                        'message' => 'Lokasi GPS wajib diaktifkan untuk melakukan scan absensi.'
+                    ]);
+                }
+
+                // Haversine formula (meter)
+                $earthRadius = 6371000;
+                $dLat = deg2rad($userLat - $targetLat);
+                $dLng = deg2rad($userLng - $targetLng);
+                $a = sin($dLat / 2) * sin($dLat / 2) +
+                     cos(deg2rad($targetLat)) * cos(deg2rad($userLat)) *
+                     sin($dLng / 2) * sin($dLng / 2);
+                $a = min(1, max(0, $a));
+                $c = 2 * atan2(sqrt($a), sqrt(1 - $a));
+                $distance = $earthRadius * $c;
+
+                if ($distance > $maxRadius) {
+                    sendJson([
+                        'success' => false,
+                        'outOfRadius' => true,
+                        'message' => 'Di luar radius lokasi absensi (' . round($distance) . ' m dari sekolah, maks ' . round($maxRadius) . ' m).'
+                    ]);
+                }
+            }
+
+            $scanTimeEnabled = (($scanCfg['scan_time_enabled'] ?? '0') === '1');
+            $masukMulai  = $scanCfg['scan_masuk_mulai']  ?? '06:00';
+            $masukAkhir  = $scanCfg['scan_masuk_akhir']  ?? '08:00';
+            $pulangMulai = $scanCfg['scan_pulang_mulai'] ?? '12:00';
+            $pulangAkhir = $scanCfg['scan_pulang_akhir'] ?? '17:00';
+            $nowHm = substr($jamNow, 0, 5);
+            $dailyOpening = $daySchedule['masuk_mulai'] ?? null;
+            $lateAfter = $daySchedule['masuk_akhir'] ?? '07:30';
+            if ($dailyOpening && (!$scanTimeEnabled || $dailyOpening > $masukMulai)) {
+                $masukMulai = $dailyOpening;
+            }
+            $arrivalClosed = ($dailyOpening && $nowHm < $dailyOpening) ||
+                ($scanTimeEnabled && ($nowHm < $masukMulai || $nowHm > $masukAkhir));
+            $arrivalMessage = $scanTimeEnabled
+                ? "Scan hadir hanya dibuka pukul {$masukMulai} - {$masukAkhir}."
+                : "Scan hadir dibuka pukul {$masukMulai} sesuai Kelola Absensi.";
+
+            $hariList = [1 => 'Senin', 2 => 'Selasa', 3 => 'Rabu', 4 => 'Kamis', 5 => 'Jumat', 6 => 'Sabtu', 7 => 'Minggu'];
+            $hariIni = $hariList[$dayN] ?? '';
+
+            $getMaxEndTime = function(array $waktuRows) {
+                $maxSec = null;
+                $maxStr = null;
+                foreach ($waktuRows as $w) {
+                    if (preg_match_all('/\b(\d{1,2})[:.](\d{2})\b/', (string)$w, $m) && !empty($m[0])) {
+                        $lastIdx = count($m[0]) - 1;
+                        $hh = str_pad($m[1][$lastIdx], 2, '0', STR_PAD_LEFT);
+                        $mm = str_pad($m[2][$lastIdx], 2, '0', STR_PAD_LEFT);
+                        $tStr = "$hh:$mm:00";
+                        $sec = strtotime("1970-01-01 $tStr");
+                        if ($sec !== false && ($maxSec === null || $sec > $maxSec)) {
+                            $maxSec = $sec;
+                            $maxStr = $tStr;
+                        }
+                    }
+                }
+                return $maxStr;
+            };
+
+            // Kunci baris master agar dua pemindaian bersamaan tidak membuat dua catatan harian.
+            $pdo->beginTransaction();
+            $siswa = null;
+            if (!$guruOnly) {
+                $stmtSiswa = $pdo->prepare("SELECT nisn, nama, kelas FROM siswa WHERE (nisn = ? OR nisn = ?) AND status_siswa = 'aktif' LIMIT 1 FOR UPDATE");
+                $stmtSiswa->execute([$kode, $kodeClean]);
+                $siswa = $stmtSiswa->fetch();
+            }
+
+            if ($siswa) {
+                $chk = $pdo->prepare("SELECT id, jam_datang, jam_pulang, status FROM absensi WHERE tanggal = ? AND nisn = ? AND (mata_pelajaran IS NULL OR LOWER(TRIM(mata_pelajaran)) IN ('', 'umum', '(umum)')) ORDER BY (jam_pulang IS NOT NULL) DESC, id DESC LIMIT 1");
+                $chk->execute([$tanggal, $siswa['nisn']]);
+                $absen = $chk->fetch();
+
+                if (!$absen) {
+                    if ($arrivalClosed) {
+                        sendJson([
+                            'success' => false,
+                            'outsideTime' => true,
+                            'roleType' => 'siswa',
+                            'nama' => $siswa['nama'],
+                            'kelas' => $siswa['kelas'],
+                            'message' => $arrivalMessage
+                        ]);
+                    }
+                    $ket = ($nowHm > $lateAfter) ? 'Terlambat' : 'Tepat Waktu';
+                    $ins = $pdo->prepare("INSERT INTO absensi (tanggal, nisn, nama, kelas, jam_datang, status, keterangan_waktu, mata_pelajaran) VALUES (?, ?, ?, ?, ?, 'Hadir', ?, '')");
+                    $ins->execute([$tanggal, $siswa['nisn'], $siswa['nama'], $siswa['kelas'], $jamNow, $ket]);
+                    $pdo->commit();
+                    createNotification($pdo, 'user', $siswa['nisn'], 'absensi', 'Absensi Masuk Tercatat', "Anda tercatat Hadir masuk pada {$tanggal} pukul {$jamNow} ({$ket}).", 'Sistem Absensi');
+
+                    sendJson([
+                        'success' => true,
+                        'scanType' => 'masuk',
+                        'type' => 'masuk',
+                        'roleType' => 'siswa',
+                        'nama' => $siswa['nama'],
+                        'kelas' => $siswa['kelas'],
+                        'waktu' => $jamNow,
+                        'message' => "Absen Hadir Berhasil (50%): {$siswa['nama']} ({$siswa['kelas']})"
+                    ]);
+                }
+
+                if (!empty($absen['jam_pulang']) || ($absen['status'] ?? '') !== 'Hadir') {
+                    sendJson([
+                        'success' => false,
+                        'alreadyScanned' => true,
+                        'roleType' => 'siswa',
+                        'nama' => $siswa['nama'],
+                        'kelas' => $siswa['kelas'],
+                        'message' => "{$siswa['nama']} ({$siswa['kelas']}) sudah absen hadir & pulang hari ini."
+                    ]);
+                }
+
+                if (!empty($absen['jam_datang']) && abs(strtotime($jamNow) - strtotime($absen['jam_datang'])) < 5) {
+                    sendJson(['success' => false, 'tooEarly' => true, 'message' => 'Scan masuk baru tercatat. Tunggu sebelum memindai ulang.']);
+                }
+
+                if ($scanTimeEnabled && ($nowHm < $pulangMulai || $nowHm > $pulangAkhir)) {
+                    sendJson([
+                        'success' => false,
+                        'outsideTime' => true,
+                        'roleType' => 'siswa',
+                        'nama' => $siswa['nama'],
+                        'kelas' => $siswa['kelas'],
+                        'message' => "Scan pulang hanya dibuka pukul {$pulangMulai} - {$pulangAkhir}."
+                    ]);
+                }
+
+                // Cek jadwal selesai kelas siswa hari ini sebelum boleh scan pulang
+                $jStmt = $pdo->prepare("SELECT waktu FROM jadwal WHERE LOWER(TRIM(hari)) = LOWER(?) AND LOWER(TRIM(kelas)) = LOWER(TRIM(?))");
+                $jStmt->execute([$hariIni, $siswa['kelas']]);
+                $maxEnd = $getMaxEndTime($jStmt->fetchAll(PDO::FETCH_COLUMN));
+                if ($maxEnd !== null && strtotime("1970-01-01 $jamNow") < strtotime("1970-01-01 $maxEnd")) {
+                    sendJson([
+                        'success' => false,
+                        'tooEarly' => true,
+                        'roleType' => 'siswa',
+                        'nama' => $siswa['nama'],
+                        'kelas' => $siswa['kelas'],
+                        'message' => "Belum waktunya scan pulang. Jadwal {$siswa['kelas']} hari ini selesai pukul " . substr($maxEnd, 0, 5) . "."
+                    ]);
+                }
+
+                $upd = $pdo->prepare("UPDATE absensi SET jam_pulang = ? WHERE id = ?");
                 $upd->execute([$jamNow, $absen['id']]);
-                sendJson(['success' => true, 'message' => "Absen Pulang Guru Berhasil: {$guru['nama_guru']}", 'type' => 'pulang']);
+                $pdo->commit();
+                createNotification($pdo, 'user', $siswa['nisn'], 'absensi', 'Absensi Pulang Tercatat', "Anda tercatat Pulang pada {$tanggal} pukul {$jamNow}.", 'Sistem Absensi');
+
+                sendJson([
+                    'success' => true,
+                    'scanType' => 'pulang',
+                    'type' => 'pulang',
+                    'roleType' => 'siswa',
+                    'nama' => $siswa['nama'],
+                    'kelas' => $siswa['kelas'],
+                    'waktu' => $jamNow,
+                    'message' => "Absen Pulang Berhasil (100%): {$siswa['nama']} ({$siswa['kelas']})"
+                ]);
             }
+
+            // 2. Cek di tabel profil_guru (NIP)
+            if ($studentOnly) {
+                $pdo->rollBack();
+                sendJson(['success' => false, 'message' => 'NISN siswa aktif tidak ditemukan. Akun guru hanya dapat memindai QR siswa.']);
+            }
+
+            $stmtGuru = $pdo->prepare("SELECT nip, nama_guru, jabatan FROM profil_guru WHERE nip = ? OR REPLACE(REPLACE(nip, ' ', ''), '-', '') = ? LIMIT 1 FOR UPDATE");
+            $stmtGuru->execute([$kode, $kodeClean]);
+            $guru = $stmtGuru->fetch();
+
+            if ($guru) {
+                $chkGuru = $pdo->prepare("SELECT id, jam_masuk, jam_pulang, status FROM absensi_guru WHERE tanggal = ? AND nip = ? ORDER BY (jam_pulang IS NOT NULL) DESC, id DESC LIMIT 1");
+                $chkGuru->execute([$tanggal, $guru['nip']]);
+                $absenGuru = $chkGuru->fetch();
+
+                if (!$absenGuru) {
+                    if ($arrivalClosed) {
+                        sendJson([
+                            'success' => false,
+                            'outsideTime' => true,
+                            'roleType' => 'guru',
+                            'nama' => $guru['nama_guru'],
+                            'kelas' => $guru['jabatan'] ?: 'Guru',
+                            'message' => $arrivalMessage
+                        ]);
+                    }
+                    $insGuru = $pdo->prepare("INSERT INTO absensi_guru (tanggal, nip, nama_guru, jam_masuk, status, keterangan) VALUES (?, ?, ?, ?, 'Hadir', ?)");
+                    $insGuru->execute([$tanggal, $guru['nip'], $guru['nama_guru'], $jamNow, $nowHm > $lateAfter ? 'Terlambat' : 'Tepat Waktu']);
+                    $pdo->commit();
+                    createNotification($pdo, 'user', $siswa['nisn'], 'absensi', 'Absensi Masuk Tercatat', "Anda tercatat Hadir masuk pada {$tanggal} pukul {$jamNow} ({$ket}).", 'Sistem Absensi');
+
+                    sendJson([
+                        'success' => true,
+                        'scanType' => 'masuk',
+                        'type' => 'masuk',
+                        'roleType' => 'guru',
+                        'nama' => $guru['nama_guru'],
+                        'kelas' => $guru['jabatan'] ?: 'Guru',
+                        'waktu' => $jamNow,
+                        'message' => "Absen Hadir Guru Berhasil (50%): {$guru['nama_guru']}"
+                    ]);
+                }
+
+                if (!empty($absenGuru['jam_pulang']) || ($absenGuru['status'] ?? '') !== 'Hadir') {
+                    sendJson([
+                        'success' => false,
+                        'alreadyScanned' => true,
+                        'roleType' => 'guru',
+                        'nama' => $guru['nama_guru'],
+                        'kelas' => $guru['jabatan'] ?: 'Guru',
+                        'message' => "{$guru['nama_guru']} sudah absen hadir & pulang hari ini."
+                    ]);
+                }
+
+                if (!empty($absenGuru['jam_masuk']) && abs(strtotime($jamNow) - strtotime($absenGuru['jam_masuk'])) < 5) {
+                    sendJson(['success' => false, 'tooEarly' => true, 'message' => 'Scan masuk baru tercatat. Tunggu sebelum memindai ulang.']);
+                }
+
+                if ($scanTimeEnabled && ($nowHm < $pulangMulai || $nowHm > $pulangAkhir)) {
+                    sendJson([
+                        'success' => false,
+                        'outsideTime' => true,
+                        'roleType' => 'guru',
+                        'nama' => $guru['nama_guru'],
+                        'kelas' => $guru['jabatan'] ?: 'Guru',
+                        'message' => "Scan pulang hanya dibuka pukul {$pulangMulai} - {$pulangAkhir}."
+                    ]);
+                }
+
+                // Cek jadwal selesai mengajar guru hari ini sebelum boleh scan pulang
+                $jgStmt = $pdo->prepare("SELECT waktu FROM jadwal WHERE LOWER(TRIM(hari)) = LOWER(?) AND LOWER(TRIM(nama_guru)) = LOWER(TRIM(?))");
+                $jgStmt->execute([$hariIni, $guru['nama_guru']]);
+                $maxEndGuru = $getMaxEndTime($jgStmt->fetchAll(PDO::FETCH_COLUMN));
+                if ($maxEndGuru !== null && strtotime("1970-01-01 $jamNow") < strtotime("1970-01-01 $maxEndGuru")) {
+                    sendJson([
+                        'success' => false,
+                        'tooEarly' => true,
+                        'roleType' => 'guru',
+                        'nama' => $guru['nama_guru'],
+                        'kelas' => $guru['jabatan'] ?: 'Guru',
+                        'message' => "Belum waktunya scan pulang. Jadwal mengajar {$guru['nama_guru']} hari ini selesai pukul " . substr($maxEndGuru, 0, 5) . "."
+                    ]);
+                }
+
+                $updGuru = $pdo->prepare("UPDATE absensi_guru SET jam_pulang = ? WHERE id = ?");
+                $updGuru->execute([$jamNow, $absenGuru['id']]);
+                $pdo->commit();
+
+                sendJson([
+                    'success' => true,
+                    'scanType' => 'pulang',
+                    'type' => 'pulang',
+                    'roleType' => 'guru',
+                    'nama' => $guru['nama_guru'],
+                    'kelas' => $guru['jabatan'] ?: 'Guru',
+                    'waktu' => $jamNow,
+                    'message' => "Absen Pulang Guru Berhasil (100%): {$guru['nama_guru']}"
+                ]);
+            }
+
+            sendJson([
+                'success' => false,
+                'message' => "ID / QR [{$kodeClean}] tidak terdaftar sebagai siswa maupun guru."
+            ]);
             break;
 
         case 'getAbsensiToday':
         case 'getAbsensiList':
+            $sessAbs = $currentSession ?? requireAuth($pdo, $input, ['admin', 'guru', 'walikelas', 'kepsek', 'wakel', 'scanner', 'siswa']);
             $tanggal = $_GET['tanggal'] ?? $input['tanggal'] ?? date('Y-m-d');
             $kelas = $_GET['kelas'] ?? $input['kelas'] ?? null;
 
+            if ($sessAbs['role'] === 'siswa') {
+                $nisnSelf = $sessAbs['identifier'];
+                $hlSelf = $pdo->prepare("SELECT keterangan FROM hari_libur WHERE tanggal = ? LIMIT 1");
+                $hlSelf->execute([$tanggal]);
+                $hlRow = $hlSelf->fetch();
+                $isLiburSelf = !empty($hlRow);
+                $ketLiburSelf = $hlRow['keterangan'] ?? '';
+
+                $stSelf = $pdo->prepare("SELECT * FROM absensi WHERE tanggal = ? AND nisn = ? LIMIT 1");
+                $stSelf->execute([$tanggal, $nisnSelf]);
+                $rSelf = $stSelf->fetch();
+                $dataSelf = $rSelf ? [
+                    'id' => $rSelf['id'],
+                    'tanggal' => $rSelf['tanggal'],
+                    'nisn' => $rSelf['nisn'],
+                    'nama' => $rSelf['nama'],
+                    'kelas' => $rSelf['kelas'],
+                    'jamDatang' => $rSelf['jam_datang'],
+                    'jamPulang' => $rSelf['jam_pulang'],
+                    'keteranganWaktu' => $rSelf['keterangan_waktu'],
+                    'status' => $rSelf['status'],
+                ] : null;
+                sendJson([
+                    'success' => true,
+                    'data' => $dataSelf,
+                    'isLibur' => $isLiburSelf,
+                    'keteranganLibur' => $ketLiburSelf
+                ]);
+                break;
+            }
+
             $sql = "SELECT * FROM absensi WHERE tanggal = ?";
             $params = [$tanggal];
+
+            if (in_array($sessAbs['role'], ['guru', 'walikelas'], true)) {
+                $aksesAbs = guruAksesKelasMapel($pdo, $sessAbs);
+                if (empty($aksesAbs)) sendJson(['success' => true, 'data' => []]);
+                [$aksesClause, $aksesParams] = guruKelasSqlClause($aksesAbs, 'kelas');
+                $sql .= $aksesClause;
+                $params = array_merge($params, $aksesParams);
+            }
 
             [$kelasClause, $kelasParams] = buildKelasInClause($kelas);
             $sql .= $kelasClause;
@@ -425,10 +760,13 @@ switch ($action) {
             }
 
             if (!empty($mapel)) {
-                $sql .= " AND (mata_pelajaran = ? OR mata_pelajaran IS NULL OR mata_pelajaran = '')";
+                $sql .= " AND (mata_pelajaran = ? OR mata_pelajaran IS NULL OR LOWER(TRIM(mata_pelajaran)) IN ('', 'umum', '(umum)'))";
                 $params[] = $mapel;
             }
 
+            // Simpan catatan harian sebagai fallback. Mapel yang dipilih lebih spesifik.
+            $mapelPriority = $mapel !== '' ? 'DESC' : 'ASC';
+            $sql .= " ORDER BY CASE WHEN mata_pelajaran IS NULL OR LOWER(TRIM(mata_pelajaran)) IN ('', 'umum', '(umum)') THEN 0 ELSE 1 END $mapelPriority, id DESC";
             $stmt = $pdo->prepare($sql);
             $stmt->execute($params);
             $rows = $stmt->fetchAll();
@@ -436,11 +774,13 @@ switch ($action) {
             $data = [];
             foreach ($rows as $r) {
                 $nisnKey = trim($r['nisn']);
+                if (isset($data[$nisnKey])) continue;
                 $st = strtolower(trim($r['status']));
                 if ($st === 'alfa') $st = 'alpa';
                 $data[$nisnKey] = [
                     'status' => $st,
                     'jamDatang' => $r['jam_datang'] ? substr($r['jam_datang'], 0, 5) : '',
+                    'jamPulang' => $r['jam_pulang'] ? substr($r['jam_pulang'], 0, 5) : '',
                     'hasJamDatang' => !empty($r['jam_datang'])
                 ];
             }
@@ -571,6 +911,10 @@ switch ($action) {
                 $ins->execute([$tglStr, $ket]);
                 $count++;
             }
+            if ($count > 0) {
+                $rangeText = ($tglAkhir && $tglAkhir !== $tglMulai) ? "$tglMulai s/d $tglAkhir" : $tglMulai;
+                createNotificationForRoles($pdo, ['guru', 'walikelas', 'siswa', 'kepsek', 'wakel', 'bendahara', 'pencatat'], 'libur', 'Penetapan Hari Libur', "Hari libur ditetapkan pada {$rangeText}: {$ket}.", 'Admin');
+            }
             sendJson(['success' => true, 'message' => "Berhasil menambahkan $count hari libur"]);
             break;
 
@@ -579,6 +923,9 @@ switch ($action) {
             $ket = $input['keterangan'] ?? $_GET['keterangan'] ?? 'Hari Libur';
             $ins = $pdo->prepare("INSERT INTO hari_libur (tanggal, keterangan) VALUES (?, ?) ON DUPLICATE KEY UPDATE keterangan=VALUES(keterangan)");
             $ins->execute([$tgl, $ket]);
+            if ($tgl !== '') {
+                createNotificationForRoles($pdo, ['guru', 'walikelas', 'siswa', 'kepsek', 'wakel', 'bendahara', 'pencatat'], 'libur', 'Penetapan Hari Libur', "Hari libur ditetapkan pada {$tgl}: {$ket}.", 'Admin');
+            }
             sendJson(['success' => true, 'message' => 'Hari libur berhasil disimpan']);
             break;
 
@@ -605,6 +952,9 @@ switch ($action) {
                 } else {
                     $skipped++;
                 }
+            }
+            if ($added > 0) {
+                createNotificationForRoles($pdo, ['guru', 'walikelas', 'siswa', 'kepsek', 'wakel', 'bendahara', 'pencatat'], 'libur', 'Penetapan Hari Libur', "Sebanyak {$added} jadwal hari libur baru telah ditetapkan.", 'Admin');
             }
             sendJson(['success' => true, 'added' => $added, 'skipped' => $skipped, 'message' => 'Import hari libur selesai']);
             break;
@@ -634,7 +984,7 @@ switch ($action) {
                 $defaultJadwal = [];
                 for ($d = 1; $d <= 7; $d++) {
                     $defaultJadwal[(string)$d] = [
-                        'libur' => ($d === 7),
+                        'libur' => ($d === 5),
                         'masuk_mulai' => '06:00',
                         'masuk_akhir' => '07:15',
                         'libur_rutinan' => true,
@@ -643,12 +993,35 @@ switch ($action) {
                 }
                 $config['jadwal_harian'] = $defaultJadwal;
             }
+            if (!isset($config['pendaftaran_enabled'])) $config['pendaftaran_enabled'] = '1';
+            if (!isset($config['pendaftaran_require_google'])) $config['pendaftaran_require_google'] = '1';
+            if (!isset($config['pendaftaran_tahun']) || trim((string)$config['pendaftaran_tahun']) === '') {
+                $config['pendaftaran_tahun'] = '2026/2027';
+            }
             sendJson(['success' => true, 'data' => $config, 'config' => $config, 'mode' => $config['mode_absen'] ?? 'masuk_pulang']);
             break;
 
         case 'saveAppConfig':
         case 'setModeAbsen':
             $cfg = $input['configData'] ?? $input['data'] ?? $input;
+            $gpsKeys = ['gps_radius_enabled' => true, 'gps_lat' => true, 'gps_lng' => true, 'gps_radius_meters' => true];
+            $incomingGps = array_intersect_key($cfg, $gpsKeys);
+            if ($incomingGps) {
+                $storedGps = $pdo->query("SELECT key_name, value_name FROM konfigurasi WHERE key_name IN ('gps_radius_enabled', 'gps_lat', 'gps_lng', 'gps_radius_meters')")
+                    ->fetchAll(PDO::FETCH_KEY_PAIR);
+                $gps = $incomingGps + $storedGps + ['gps_radius_enabled' => '0', 'gps_lat' => '', 'gps_lng' => '', 'gps_radius_meters' => '100'];
+                $lat = $gps['gps_lat'];
+                $lng = $gps['gps_lng'];
+                if ((string)$gps['gps_radius_enabled'] === '1' || $lat !== '' || $lng !== '') {
+                    if (filter_var($lat, FILTER_VALIDATE_FLOAT, ['options' => ['min_range' => -90, 'max_range' => 90]]) === false ||
+                        filter_var($lng, FILTER_VALIDATE_FLOAT, ['options' => ['min_range' => -180, 'max_range' => 180]]) === false) {
+                        sendJson(['success' => false, 'message' => 'Koordinat sekolah tidak valid. Periksa latitude dan longitude.']);
+                    }
+                }
+                if (filter_var($gps['gps_radius_meters'], FILTER_VALIDATE_FLOAT, ['options' => ['min_range' => 10, 'max_range' => 10000]]) === false) {
+                    sendJson(['success' => false, 'message' => 'Radius harus antara 10 dan 10.000 meter.']);
+                }
+            }
             if (isset($cfg['jadwal_harian'])) {
                 $jsonJadwal = json_encode($cfg['jadwal_harian']);
                 $upd = $pdo->prepare("INSERT INTO konfigurasi (key_name, value_name, keterangan) VALUES ('jadwal_harian', ?, 'Jadwal Harian') ON DUPLICATE KEY UPDATE value_name=VALUES(value_name)");
@@ -666,7 +1039,33 @@ switch ($action) {
                 $upd = $pdo->prepare("INSERT INTO konfigurasi (key_name, value_name, keterangan) VALUES ('mode_absen', ?, 'Mode Absen') ON DUPLICATE KEY UPDATE value_name=VALUES(value_name)");
                 $upd->execute([$cfg['mode_absen']]);
             }
-            sendJson(['success' => true, 'message' => 'Pengaturan waktu berhasil disimpan!']);
+            if (isset($cfg['pendaftaran_tahun'])) {
+                $cfg['pendaftaran_tahun'] = trim((string)$cfg['pendaftaran_tahun']);
+                if ($cfg['pendaftaran_tahun'] === '' || strlen($cfg['pendaftaran_tahun']) > 30) {
+                    sendJson(['success' => false, 'message' => 'Tahun pendaftaran harus diisi (maksimal 30 karakter).']);
+                }
+            }
+            $extraKeys = [
+                'scan_time_enabled'          => 'Aktifkan Pembatasan Waktu Scan',
+                'scan_masuk_mulai'           => 'Jam Mulai Scan Hadir',
+                'scan_masuk_akhir'           => 'Jam Selesai Scan Hadir',
+                'scan_pulang_mulai'          => 'Jam Mulai Scan Pulang',
+                'scan_pulang_akhir'          => 'Jam Selesai Scan Pulang',
+                'gps_radius_enabled'         => 'Aktifkan Pembatasan Radius GPS',
+                'gps_lat'                    => 'Latitude Lokasi Sekolah',
+                'gps_lng'                    => 'Longitude Lokasi Sekolah',
+                'gps_radius_meters'          => 'Radius Maksimal GPS (meter)',
+                'pendaftaran_enabled'        => 'Aktifkan Formulir Pendaftaran',
+                'pendaftaran_require_google' => 'Wajib Login Google pada Pendaftaran',
+                'pendaftaran_tahun'          => 'Tahun Ajaran Pendaftaran'
+            ];
+            $updExtra = $pdo->prepare("INSERT INTO konfigurasi (key_name, value_name, keterangan) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE value_name=VALUES(value_name)");
+            foreach ($extraKeys as $kName => $kDesc) {
+                if (isset($cfg[$kName])) {
+                    $updExtra->execute([$kName, (string)$cfg[$kName], $kDesc]);
+                }
+            }
+            sendJson(['success' => true, 'message' => 'Pengaturan berhasil disimpan!']);
             break;
 
         case 'getRekapAbsensiRange':
@@ -724,9 +1123,26 @@ switch ($action) {
             ]]);
             break;
 
+        case 'getAdminDashboardCounts':
+            requireAuth($pdo, $input, ['admin', 'kepsek', 'sekretaris', 'wakel', 'superadmin']);
+            $counts = $pdo->query("
+                SELECT
+                    (SELECT COUNT(*) FROM siswa WHERE status_siswa = 'aktif') AS siswa,
+                    (SELECT COUNT(*) FROM profil_guru) AS guru,
+                    (SELECT COUNT(*) FROM siswa WHERE status_siswa = 'alumni') AS alumni,
+                    (SELECT COUNT(*) FROM (
+                        SELECT nama_kelas AS nama FROM kelas_master
+                        UNION
+                        SELECT kelas FROM siswa WHERE status_siswa = 'aktif' AND kelas IS NOT NULL AND kelas != ''
+                    ) AS daftar_kelas) AS kelas
+            ")->fetch();
+            sendJson(['success' => true, 'data' => array_map('intval', $counts)]);
+            break;
+
         case 'getMonitoringRealtime':
             $sessMon = requireAuth($pdo, $input);
-            $tanggal = date('Y-m-d');
+            $monitorNow = attendanceNow();
+            $tanggal = $monitorNow->format('Y-m-d');
             // Accept kelas filter from multiple sources (GET, POST-JSON, args)
             $kelasFilter = $_GET['kelas'] ?? $input['kelas'] ?? $input['args'][0] ?? null;
             // Empty string / null / 'null' string means all classes
@@ -762,7 +1178,7 @@ switch ($action) {
             // SINKRON REKAP BULANAN: terapkan aturan hari libur & jadwal kelas yang
             // sama dengan getMonthlyReportData, agar grafik dashboard konsisten
             // dengan kolom tanggal yang sama di Rekapitulasi Bulanan.
-            $dayOfWeekToday = (int)date('N');
+            $dayOfWeekToday = (int)$monitorNow->format('N');
             $isTodayLibur = false;
             try {
                 $hlToday = $pdo->prepare("SELECT COUNT(*) FROM hari_libur WHERE DATE_FORMAT(tanggal, '%Y-%m-%d') = ?");
@@ -773,12 +1189,7 @@ switch ($action) {
                 $cfgStmt2 = $pdo->query("SELECT value_name FROM konfigurasi WHERE key_name = 'jadwal_harian'");
                 $jhJson = $cfgStmt2->fetchColumn();
                 $jadwalHarianCfg = $jhJson ? json_decode($jhJson, true) : [];
-                if (!$isTodayLibur && isset($jadwalHarianCfg[(string)$dayOfWeekToday]) && !empty($jadwalHarianCfg[(string)$dayOfWeekToday]['libur'])) {
-                    $isTodayLibur = true;
-                }
-                if (!$isTodayLibur && $dayOfWeekToday == 7 && (!isset($jadwalHarianCfg['7']) || !empty($jadwalHarianCfg['7']['libur']))) {
-                    $isTodayLibur = true;
-                }
+                $isTodayLibur = $isTodayLibur || attendanceWeeklyHoliday((array)$jadwalHarianCfg, $dayOfWeekToday);
             } catch(Exception $e) {}
             $kelasJadwalDaysToday = [];
             try {
@@ -791,7 +1202,7 @@ switch ($action) {
             } catch(Exception $e) {}
 
             // Load today's absensi into a map by nisn
-            $absStmt = $pdo->prepare("SELECT nisn, jam_datang, jam_pulang, keterangan_waktu, status, mata_pelajaran FROM absensi WHERE DATE_FORMAT(tanggal, '%Y-%m-%d') = ? ORDER BY id ASC");
+            $absStmt = $pdo->prepare("SELECT nisn, jam_datang, jam_pulang, keterangan_waktu, status, mata_pelajaran FROM absensi WHERE tanggal = ? ORDER BY CASE WHEN mata_pelajaran IS NULL OR LOWER(TRIM(mata_pelajaran)) IN ('', 'umum', '(umum)') THEN 1 ELSE 0 END, id ASC");
             $absStmt->execute([$tanggal]);
             $absMap = [];
             foreach ($absStmt->fetchAll() as $r) { $absMap[$r['nisn']] = $r; }
@@ -1170,6 +1581,18 @@ switch ($action) {
                     $ins->execute([$tanggal, $nisn, $siswa['nama'], $siswa['kelas'], $jamNow, $ket, $mapelBatch]);
                     $count++;
                     $results[] = ['success' => true, 'nisn' => $nisn, 'nama' => $siswa['nama'], 'kelas' => $siswa['kelas'], 'mapel' => $mapelBatch, 'jamDatang' => substr($jamNow, 0, 5), 'type' => 'datang'];
+                    try {
+                        createNotification(
+                            $pdo,
+                            'user',
+                            $nisn,
+                            'absensi',
+                            'Absensi Hadir Tercatat',
+                            "Anda tercatat hadir pada {$tanggal} pukul " . substr($jamNow, 0, 5) . " ({$mapelBatch} - {$ket}).",
+                            'Sistem Absensi',
+                            'absensi-datang-' . $nisn . '-' . $tanggal
+                        );
+                    } catch (Exception $e) {}
                 }
             }
             sendJson(['success' => true, 'message' => "$count siswa berhasil diabsen", 'count' => $count, 'results' => $results]);

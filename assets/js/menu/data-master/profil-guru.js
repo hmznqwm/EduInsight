@@ -41,22 +41,22 @@ function renderProfilGuruRows(data, startIdx) {
             const items = val ? String(val).split(',').map(s => s.trim()).filter(Boolean) : [];
             if (items.length === 0) return '<span class="text-gray-400 italic text-xs">-</span>';
             const chips = items.slice(0, max)
-                .map(x => `<span class="inline-block px-2 py-0.5 bg-[#e8ecf4] text-[#152238] rounded text-xs font-bold">${x}</span>`)
+                .map(x => `<span class="inline-block px-2 py-0.5 bg-[#e8f1e9] text-[#313131] rounded text-xs font-bold">${x}</span>`)
                 .join(' ');
             const more = items.length > max ? `<span class="text-[10px] font-bold text-gray-400 ml-0.5">+${items.length - max}</span>` : '';
             return chips + more;
         };
         const isSelected = selectedProfilGuruIds.has(String(guru.nip));
         return `
-    <tr class="hover:bg-gray-50 transition border-b border-gray-50 group select-row-target ${isSelected ? 'bg-blue-50/60 selected-row border-l-4 border-l-[#1b2a4a]' : 'border-l-4 border-l-transparent'}" data-id="${guru.nip}" data-type="guruprofil">
+    <tr class="hover:bg-gray-50 transition border-b border-gray-50 group select-row-target ${isSelected ? 'bg-blue-50/60 selected-row' : ''}" tabindex="0" data-id="${guru.nip}" data-type="guruprofil">
         <td class="p-4 text-center hidden md:table-cell">
-            <input type="checkbox" class="chk-guruprofil w-3.5 h-3.5 rounded border-gray-300 cursor-pointer accent-[#1b2a4a]" value="${guru.nip}" ${isSelected ? 'checked' : ''} onchange="toggleProfilGuruRow('${guru.nip}', this.checked)">
+            <input type="checkbox" hidden tabindex="-1" class="chk-guruprofil w-3.5 h-3.5 rounded border-gray-300 cursor-pointer accent-[#14532d]" value="${guru.nip}" ${isSelected ? 'checked' : ''} onchange="toggleProfilGuruRow('${guru.nip}', this.checked)">
         </td>
         <td class="p-4 text-center text-gray-500 text-sm">${startIdx + i + 1}</td>
         <td class="p-4">
             <div class="flex items-center">
                 <div class="relative mr-3 shrink-0 avatar-badge-slot">
-                    <div class="w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold transition-colors duration-150 ${isSelected ? 'bg-[#1b2a4a] text-white' : 'bg-[#d0d8e8] text-[#1b2a4a]'}" data-initial="${(guru.nama || '-').charAt(0)}">
+                    <div class="w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold transition-colors duration-150 ${isSelected ? 'bg-[#14532d] text-white' : 'bg-[#d4e4d7] text-[#434343]'}" data-initial="${(guru.nama || '-').charAt(0)}">
                         ${isSelected ? '<i class="fas fa-check text-[11px]"></i>' : (guru.nama || '-').charAt(0)}
                     </div>
                 </div>
@@ -116,7 +116,7 @@ function saveProfilGuru(e, isEdit) {
                              <p class="text-blue-700">Password: <b>${res.username}</b></p>
                              <p class="text-xs text-blue-500 mt-1">Segera ganti password melalui menu User.</p>
                            </div>`,
-                    confirmButtonColor: '#1b2a4a'
+                    confirmButtonColor: '#14532d'
                 });
                 // Refresh tabel user jika sedang terbuka
                 tableState.guru.fullData = [];
@@ -152,26 +152,26 @@ function saveProfilGuru(e, isEdit) {
     function editProfilGuru(g) { showModal(createProfilGuruModal(g)); initProfilJabatan(); loadProfilMengajarOptions(g); }
 function createProfilGuruModal(g = null) {
         const isEdit = g !== null;
-        const inputClass = "w-full bg-white border border-gray-200 text-gray-900 text-sm rounded-xl focus:ring-4 focus:ring-[#5b7aaa]/20 focus:border-[#1b2a4a] focus:bg-white transition-all p-3 placeholder-gray-400";
+        const inputClass = "w-full bg-white border border-gray-200 text-gray-900 text-sm rounded-xl focus:ring-4 focus:ring-[#4a7456]/20 focus:border-[#14532d] focus:bg-white transition-all p-3 placeholder-gray-400";
         const labelClass = "block mb-1.5 text-[11px] font-bold text-gray-500 uppercase tracking-wider";
         const sectionTitle = (icon, title) => `
             <div class="flex items-center gap-2 mb-3">
-                <div class="w-7 h-7 rounded-lg bg-[#1b2a4a] flex items-center justify-center shrink-0">
+                <div class="w-7 h-7 rounded-lg bg-[#14532d] flex items-center justify-center shrink-0">
                     <i class="fas fa-${icon} text-white text-xs"></i>
                 </div>
-                <h4 class="text-sm font-extrabold text-[#152238]">${title}</h4>
-                <span class="flex-1 h-px bg-gradient-to-r from-[#d0d8e8] to-transparent"></span>
+                <h4 class="text-sm font-extrabold text-[#313131]">${title}</h4>
+                <span class="flex-1 h-px bg-gradient-to-r from-[#d4e4d7] to-transparent"></span>
             </div>`;
         return `
         <div class="bg-white rounded-2xl shadow-2xl overflow-hidden">
-            <div class="px-6 py-5 bg-gradient-to-r from-[#1b2a4a] to-[#152238] flex justify-between items-center">
+            <div class="px-6 py-5 bg-gradient-to-r from-[#14532d] to-[#123c25] flex justify-between items-center">
                 <div class="flex items-center gap-3">
                     <div class="w-10 h-10 rounded-xl bg-white/10 backdrop-blur flex items-center justify-center ring-1 ring-white/20">
                         <i class="fas fa-chalkboard-user text-white text-lg"></i>
                     </div>
                     <div>
                         <h3 class="text-base font-bold text-white">${isEdit ? 'Edit Data Guru' : 'Tambah Data Guru'}</h3>
-                        <p class="text-[11px] text-[#a0b0cc] font-medium">Lengkapi data identitas guru</p>
+                        <p class="text-[11px] text-[#bcbcbc] font-medium">Lengkapi data identitas guru</p>
                     </div>
                 </div>
                 <button onclick="closeModal()" class="text-white/60 hover:text-white hover:bg-white/10 p-2 rounded-xl transition"><i class="fas fa-times text-lg"></i></button>
@@ -233,14 +233,14 @@ function createProfilGuruModal(g = null) {
                             <div class="md:col-span-2">
                                 <label class="${labelClass}">Jabatan <span class="normal-case font-normal text-gray-400">(bisa lebih dari satu)</span></label>
                                 <div class="relative" id="jabatanDropdownWrap">
-                                    <button type="button" onclick="toggleJabatanDropdown(event)" class="w-full bg-white border border-gray-200 text-gray-900 text-sm rounded-xl focus:ring-4 focus:ring-[#5b7aaa]/20 focus:border-[#1b2a4a] p-3 flex items-center justify-between gap-2 transition-all text-left">
+                                    <button type="button" onclick="toggleJabatanDropdown(event)" class="w-full bg-white border border-gray-200 text-gray-900 text-sm rounded-xl focus:ring-4 focus:ring-[#4a7456]/20 focus:border-[#14532d] p-3 flex items-center justify-between gap-2 transition-all text-left">
                                         <span id="jabatanDropdownLabel" class="text-gray-400 truncate">- Pilih Jabatan -</span>
                                         <i class="fas fa-chevron-down text-gray-400 text-xs shrink-0 transition-transform" id="jabatanDropdownArrow"></i>
                                     </button>
                                     <div id="jabatanDropdownPanel" class="hidden absolute z-30 mt-1 w-full bg-white border border-gray-200 rounded-xl shadow-xl max-h-56 overflow-y-auto py-1">
                                         ${['Guru Kelas', 'Guru Mapel', 'Wali Kelas', 'Kepala Madrasah', 'Wakil Kepala Madrasah', 'Bendahara', 'Pencatat Barang & Prestasi', 'Staff TU'].map(j => `
                                         <label class="flex items-center gap-2.5 px-3 py-2 hover:bg-gray-50 cursor-pointer transition-colors">
-                                            <input type="checkbox" class="jabatan-opt accent-[#1b2a4a] w-4 h-4" value="${j}" ${String(g?.jabatan || '').split(',').map(s => s.trim()).includes(j) ? 'checked' : ''} onchange="updateJabatanDropdown()">
+                                            <input type="checkbox" class="jabatan-opt accent-[#14532d] w-4 h-4" value="${j}" ${String(g?.jabatan || '').split(',').map(s => s.trim()).includes(j) ? 'checked' : ''} onchange="updateJabatanDropdown()">
                                             <span class="text-xs font-medium text-gray-700">${j}</span>
                                         </label>`).join('')}
                                     </div>
@@ -257,13 +257,13 @@ function createProfilGuruModal(g = null) {
                             </div>
                         </div>
                     </div>
-                    <div class="bg-[#eef3fa] border border-[#b8c4d8]/50 rounded-2xl p-5">
+                    <div class="bg-[#f0f8f3] border border-[#bed2c4]/50 rounded-2xl p-5">
                         ${sectionTitle('book-open', 'Kelas & Mata Pelajaran Diampu')}
                         <p class="text-[11px] text-gray-400 mb-3">Mendukung lebih dari 1 kelas & 1 mapel. Data ini otomatis dipakai di menu Absensi, Nilai, Jadwal, dan Perizinan.</p>
                         <div id="profilMengajarRows" class="space-y-2 mb-2" style="max-height:240px; overflow-y:auto;">
                             <p class="text-xs text-gray-400 text-center py-3"><i class="fas fa-circle-notch fa-spin mr-1"></i> Memuat data...</p>
                         </div>
-                        <button type="button" onclick="addProfilMengajarRow()" class="w-full border border-dashed border-[#5b7aaa] text-[#1b2a4a] py-2.5 rounded-xl text-xs font-bold hover:bg-[#d0d8e8]/40 transition mb-2">
+                        <button type="button" onclick="addProfilMengajarRow()" class="w-full border border-dashed border-[#4a7456] text-[#434343] py-2.5 rounded-xl text-xs font-bold hover:bg-[#d4e4d7]/40 transition mb-2">
                             <i class="fas fa-plus mr-1"></i> Tambah Kelas + Mapel
                         </button>
                     </div>
@@ -273,7 +273,7 @@ function createProfilGuruModal(g = null) {
                     </div>
                     <div class="flex justify-end gap-3 pt-4 border-t border-gray-100">
                         <button type="button" onclick="closeModal()" class="px-6 py-3 rounded-xl text-gray-600 font-bold hover:bg-gray-100 transition">Batal</button>
-                        <button type="submit" class="px-6 py-3 bg-gradient-to-r from-[#1b2a4a] to-[#23365e] hover:from-[#152238] hover:to-[#1b2a4a] text-white rounded-xl font-bold shadow-lg shadow-[#b8c4d8]/50 transition transform active:scale-95 flex items-center gap-2">
+                        <button type="submit" class="px-6 py-3 bg-gradient-to-r from-[#14532d] to-[#2f523a] hover:from-[#123c25] hover:to-[#14532d] text-white rounded-xl font-bold shadow-lg shadow-[#bed2c4]/50 transition transform active:scale-95 flex items-center gap-2">
                             <i class="fas fa-save text-sm"></i> Simpan Data
                         </button>
                     </div>
@@ -287,7 +287,7 @@ function createProfilGuruModal(g = null) {
     }
     function createViewProfilGuruModal(g) {
         return `
-            <div class="bg-gradient-to-r from-[#1b2a4a] to-[#152238] px-4 py-3 text-white flex justify-between items-center shrink-0">
+            <div class="bg-gradient-to-r from-[#14532d] to-[#123c25] px-4 py-3 text-white flex justify-between items-center shrink-0">
                 <div class="flex gap-2.5 items-center min-w-0">
                     <div class="w-9 h-9 bg-white/10 rounded-lg flex items-center justify-center text-sm font-bold ring-1 ring-white/20 shrink-0 uppercase">
                         ${(g.nama || '-').charAt(0)}
@@ -335,7 +335,7 @@ function createProfilGuruModal(g = null) {
             icon: 'warning',
             showCancelButton: true,
             confirmButtonColor: '#EF4444',
-            cancelButtonColor: '#3d5478',
+            cancelButtonColor: '#496c54',
             confirmButtonText: 'Ya, Hapus!',
             cancelButtonText: 'Batal',
             reverseButtons: true
@@ -472,8 +472,8 @@ function createProfilGuruModal(g = null) {
         }
         if (chipsWrap) {
             chipsWrap.innerHTML = checked.map(j =>
-                `<span class="inline-flex items-center gap-1 px-2.5 py-1 bg-[#e8ecf4] text-[#152238] rounded-full text-xs font-bold">${j}
-                    <button type="button" onclick="removeJabatanOption('${j.replace(/'/g, "\\'")}')" class="text-[#152238]/50 hover:text-red-600 transition-colors"><i class="fas fa-times"></i></button>
+                `<span class="inline-flex items-center gap-1 px-2.5 py-1 bg-[#e8f1e9] text-[#313131] rounded-full text-xs font-bold">${j}
+                    <button type="button" onclick="removeJabatanOption('${j.replace(/'/g, "\\'")}')" class="text-[#313131]/50 hover:text-red-600 transition-colors"><i class="fas fa-times"></i></button>
                 </span>`).join('');
         }
     }

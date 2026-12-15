@@ -65,12 +65,7 @@ switch ($action) {
             break;
 
         case 'setWaliKelas':
-            $sess = verifyToken($pdo, $input['token'] ?? '');
-            if (!$sess) { sendUnauthorized('Sesi berakhir. Silakan login ulang.'); }
-            if ($sess['role'] !== 'admin') {
-                sendJson(['success' => false, 'message' => 'Akses ditolak. Hanya admin yang dapat mengatur wali kelas.']);
-                break;
-            }
+            requireAuth($pdo, $input, ['admin', 'kepsek', 'sekretaris']);
             $namaKelas    = trim($input['namaKelas'] ?? '');
             $waliUsername = trim($input['waliUsername'] ?? '');
             if (!$namaKelas) {
@@ -113,29 +108,25 @@ switch ($action) {
             $upd->execute([$waliVal, $namaKelas]);
 
             if ($waliUsername) {
-                // PENTING: hanya set kelas_wali (homeroom) + role penanda walikelas.
-                // Kolom `kelas` (kelas-kelas yang diajar mapel, via guru_mengajar)
-                // TIDAK disentuh, supaya guru yang sekaligus jadi walikelas
-                // tetap membawa semua kelas & mapel yang dia ajar.
+                // Cukup 1 role 'guru': tetap pertahankan role 'guru' dan hanya simpan kelas_wali.
                 $curRoleStmt = $pdo->prepare("SELECT role FROM users WHERE username = ?");
                 $curRoleStmt->execute([$waliUsername]);
                 $curRole = $curRoleStmt->fetchColumn();
-                $newRole = ($curRole === 'admin' || $curRole === 'bendahara' || $curRole === 'kepsek') ? $curRole : 'walikelas';
+                $newRole = ($curRole === 'walikelas') ? 'guru' : $curRole;
                 $pdo->prepare("UPDATE users SET kelas_wali = ?, role = ? WHERE username = ?")
                     ->execute([$namaKelas, $newRole, $waliUsername]);
             }
-            // Lepas status walikelas dari wali lama jika dia bukan wali di kelas lain manapun
+            // Lepas kelas_wali dari wali lama jika dia bukan wali di kelas lain manapun
             if ($oldWali && $oldWali !== $waliUsername) {
                 $cekMasihWali = $pdo->prepare("SELECT COUNT(*) FROM kelas_master WHERE wali_kelas = ?");
                 $cekMasihWali->execute([$oldWali]);
                 if ((int)$cekMasihWali->fetchColumn() === 0) {
-                    // Hanya lepas kelas_wali & turunkan role; kelas yang diajar (kolom kelas) dibiarkan apa adanya.
-                    $pdo->prepare("UPDATE users SET role = 'guru', kelas_wali = NULL WHERE username = ? AND role = 'walikelas'")
+                    $pdo->prepare("UPDATE users SET role = IF(role = 'walikelas', 'guru', role), kelas_wali = NULL WHERE username = ?")
                         ->execute([$oldWali]);
                 }
             }
             $msg = $waliUsername
-                ? "Wali kelas '$namaKelas' diatur ke '$waliUsername' (role diperbarui ke Wali Kelas)"
+                ? "Wali kelas '$namaKelas' diatur ke '$waliUsername'"
                 : "Wali kelas '$namaKelas' berhasil dikosongkan";
             sendJson(['success' => true, 'message' => $msg]);
             break;

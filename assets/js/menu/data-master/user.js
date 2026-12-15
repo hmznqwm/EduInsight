@@ -18,62 +18,53 @@ function loadDataGuru() {
         if (tableState.guru.fullData.length > 0) {
             processTableData('guru');
         } else {
-            document.getElementById('tbody-guru').innerHTML = '<tr><td colspan="7" class="p-8 text-center text-gray-500"><i class="fas fa-circle-notch fa-spin mr-2"></i>Memuat data guru...</td></tr>';
+            document.getElementById('tbody-guru').innerHTML = '<tr><td colspan="5" class="p-8 text-center text-gray-500"><i class="fas fa-circle-notch fa-spin mr-2"></i>Memuat akun staf...</td></tr>';
             const token = currentUser.token;
             siakadRun.withSuccessHandler(result => {
                 if (result.success) {
                     tableState.guru.fullData = result.data;
                     processTableData('guru');
                 } else {
-                    document.getElementById('tbody-guru').innerHTML = `<tr><td colspan="7" class="p-8 text-center text-red-500 font-bold"><i class="fas fa-exclamation-triangle mr-2"></i>${result.message}</td></tr>`;
+                    document.getElementById('tbody-guru').innerHTML = `<tr><td colspan="5" class="p-8 text-center text-red-500 font-bold"><i class="fas fa-exclamation-triangle mr-2"></i>${escapeHtml(result.message)}</td></tr>`;
                     showAlert('error', result.message);
                 }
             })
             .withFailureHandler(error => {
-                document.getElementById('tbody-guru').innerHTML = `<tr><td colspan="7" class="p-8 text-center text-red-500">Gagal koneksi: ${error}</td></tr>`;
+                document.getElementById('tbody-guru').innerHTML = `<tr><td colspan="5" class="p-8 text-center text-red-500">Gagal koneksi: ${escapeHtml(error)}</td></tr>`;
             })
-            .getGuruList(token); 
+            .getManagedUsers(token);
         }
     }
 function renderGuruRows(data, startIdx) {
     const tbody = document.getElementById('tbody-guru');
     if (data.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="7" class="p-8 text-center text-gray-400">Data tidak ditemukan.</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="5" class="p-8 text-center text-gray-400">Data tidak ditemukan.</td></tr>';
         return;
     }
     tbody.innerHTML = data.map((guru, i) => {
-        const kelasBadges = guru.kelas
-            ? String(guru.kelas).split(',').map(k => k.trim()).filter(Boolean)
-                .map(k => `<span class="bg-[#d0d8e8] text-[#152238] px-2 py-0.5 rounded text-xs font-bold">${k}</span>`)
-                .join(' ')
-            : '<span class="text-gray-400 italic text-xs">Semua Akses</span>';
         const roleInfo = getRoleBadgeInfo(guru.role);
         const isSelected = selectedGuruIds.has(String(guru.username));
         return `
-    <tr class="hover:bg-gray-50 transition border-b border-gray-50 group select-row-target ${isSelected ? 'bg-blue-50/60 selected-row border-l-4 border-l-[#1b2a4a]' : 'border-l-4 border-l-transparent'}" data-id="${guru.username}" data-type="guru">
+    <tr class="hover:bg-gray-50 transition border-b border-gray-50 group select-row-target ${isSelected ? 'bg-blue-50/60 selected-row' : ''}" tabindex="0" data-id="${escapeHtml(guru.username)}" data-type="guru">
         <td class="guru-col-checkbox p-1.5 md:p-3 text-center hidden md:table-cell">
-            <input type="checkbox" class="chk-guru w-3.5 h-3.5 rounded border-gray-300 cursor-pointer accent-[#1b2a4a]" value="${guru.username}" ${isSelected ? 'checked' : ''} onchange="toggleGuruRow('${guru.username}', this.checked)">
+            <input type="checkbox" hidden tabindex="-1" class="chk-guru w-3.5 h-3.5 rounded border-gray-300 cursor-pointer accent-[#14532d]" value="${escapeHtml(guru.username)}" ${isSelected ? 'checked' : ''} onchange="toggleGuruRow(this.value, this.checked)">
         </td>
         <td class="p-1.5 md:p-3 text-center text-gray-500 text-[10px] md:text-sm">${startIdx + i + 1}</td>
         <td class="p-1.5 md:p-3 font-bold text-xs md:text-sm text-gray-800">
             <div class="flex items-center">
                 <div class="relative mr-2 shrink-0 avatar-badge-slot">
-                    <div class="w-7 h-7 md:w-8 md:h-8 rounded-full flex items-center justify-center text-xs font-bold transition-colors duration-150 ${isSelected ? 'bg-[#1b2a4a] text-white' : 'bg-[#d0d8e8] text-[#1b2a4a]'}" data-initial="${(guru.username || '?').charAt(0).toUpperCase()}">
-                        ${isSelected ? '<i class="fas fa-check text-[10px]"></i>' : (guru.username || '?').charAt(0).toUpperCase()}
+                    <div class="w-7 h-7 md:w-8 md:h-8 rounded-full flex items-center justify-center text-xs font-bold transition-colors duration-150 ${isSelected ? 'bg-[#14532d] text-white' : 'bg-[#d4e4d7] text-[#434343]'}" data-initial="${escapeHtml((guru.username || '?').charAt(0).toUpperCase())}">
+                        ${isSelected ? '<i class="fas fa-check text-[10px]"></i>' : escapeHtml((guru.username || '?').charAt(0).toUpperCase())}
                     </div>
                 </div>
                 <div class="min-w-0">
-                    <span class="truncate block text-xs">${guru.username}</span>
+                    <span class="truncate block text-xs">${escapeHtml(guru.username)}</span>
                 </div>
             </div>
         </td>
         <td class="guru-col-role p-1.5 md:p-3 text-xs md:text-sm">
             <span class="px-2 py-1 rounded text-xs font-bold ${roleInfo.color}">${roleInfo.label}</span>
         </td>
-        <td class="guru-col-walikelas p-1.5 md:p-3 text-xs md:text-sm">
-            <div class="flex flex-wrap gap-1">${kelasBadges}</div>
-        </td>
-        <td class="guru-col-password p-1.5 md:p-3 text-sm text-gray-400 font-mono">&#8226;&#8226;&#8226;&#8226;&#8226;&#8226;</td>
         <td class="p-1.5 md:p-3 text-center">
             <div class="flex justify-center space-x-2 opacity-80 group-hover:opacity-100">
                 ${(currentUser.role === 'admin') ? `<button onclick='editGuru(${safeJsonAttr(guru)})' class="btn-aksi-tabel aksi-edit text-[10px] md:text-xs" title="Edit Akun"><i class="fas fa-edit"></i></button>` : ''}
@@ -82,133 +73,47 @@ function renderGuruRows(data, startIdx) {
     </tr>`}).join('');
     updateSelectAllHeaderState('guru');
 }
-    function showAddGuruModal() { showModal(createGuruModal(), 'max-w-md'); initGuruMengajarRows(null); }
-    function editGuru(guruData) { showModal(createGuruModal(guruData), 'max-w-md'); initGuruMengajarRows(guruData); }
+function showAddGuruModal() { showModal(createGuruModal(), 'max-w-md'); }
+function editGuru(account) { showModal(createGuruModal(account), 'max-w-md'); }
 
-    // Muat opsi kelas/mapel + penugasan yang sudah ada ke dalam modal Tambah/Edit User
-    function initGuruMengajarRows(guru) {
-        Promise.all([
-            new Promise(resolve => siakadRun.withSuccessHandler(resolve).withFailureHandler(() => resolve([])).getDaftarKelas()),
-            new Promise(resolve => siakadRun.withSuccessHandler(resolve).withFailureHandler(() => resolve([])).getDaftarMapel())
-        ]).then(([kelasList, mapelList]) => {
-            window._mengajarKelasOptions = kelasList || [];
-            window._mengajarMapelOptions = mapelList || [];
-            const container = document.getElementById('guruMengajarRows');
-            if (!container) return;
-            container.innerHTML = '';
-            const nipKey = (guru && (guru.nip || guru.username)) || '';
-            if (nipKey) {
-                siakadRun
-                    .withSuccessHandler(res => {
-                        const rows = (res && res.success && Array.isArray(res.data)) ? res.data : [];
-                        if (!document.getElementById('guruMengajarRows')) return;
-                        if (rows.length === 0) addMengajarRow('', '', 'guruMengajarRows');
-                        else rows.forEach(r => addMengajarRow(r.kelas, r.mata_pelajaran, 'guruMengajarRows'));
-                    })
-                    .withFailureHandler(() => { if (document.getElementById('guruMengajarRows')) addMengajarRow('', '', 'guruMengajarRows'); })
-                    .getGuruMengajarList(currentUser ? currentUser.token : null, nipKey);
-            } else {
-                addMengajarRow('', '', 'guruMengajarRows');
-            }
-        });
-    }
-    function createGuruModal(guru = null) {
-        const isEdit = guru !== null;
-        const inputClass = "w-full bg-gray-50 border border-gray-200 text-gray-900 text-sm rounded-lg focus:ring-blue-500 focus:border-blue-500 block p-3 transition-all mb-4";
-        const currentKelasWali = guru?.kelasWali || guru?.kelas_wali || '';
-        let kelasWaliOptions = '<option value="">- Bukan Wali Kelas -</option>';
-        if (existingClasses && existingClasses.length > 0) {
-            kelasWaliOptions += existingClasses.map(k =>
-                `<option value="${k}" ${currentKelasWali === k ? 'selected' : ''}>${k}</option>`
-            ).join('');
-        }
-        const currentRole = guru?.role || 'guru';
-        const roleOptions = [
-            { value: 'guru',      label: 'Guru Pengajar' },
-            { value: 'walikelas', label: 'Wali Kelas' },
-            { value: 'kepsek',    label: 'Kepala Madrasah' },
-            { value: 'wakel',     label: 'Wakil Kepala Madrasah' },
-            { value: 'pencatat',  label: 'Pencatat Barang & Prestasi' },
-            { value: 'bendahara', label: 'Bendahara' },
-            { value: 'siswa',     label: 'Siswa' },
-            { value: 'alumni',    label: 'Alumni' }
-        ].map(r => `<option value="${r.value}" ${currentRole === r.value ? 'selected' : ''}>${r.label}</option>`).join('');
-        return `
-        <div style="display:flex;flex-direction:column;max-height:85vh;">
-            <!-- Header (tetap di atas, tidak ikut scroll) -->
-            <div class="flex items-center justify-between px-6 pt-5 pb-4 border-b border-gray-100 shrink-0">
-                <div class="flex items-center gap-3">
-                    <div class="w-9 h-9 bg-[#d0d8e8] text-[#1b2a4a] rounded-xl flex items-center justify-center text-base shadow-sm"><i class="fas fa-chalkboard-teacher"></i></div>
-                    <h3 class="font-bold text-base text-gray-800">${isEdit ? 'Edit User' : 'Tambah User'}</h3>
-                </div>
-                <button onclick="closeModal()" class="text-gray-400 hover:text-gray-600 w-7 h-7 flex items-center justify-center rounded-lg hover:bg-gray-100 transition shrink-0"><i class="fas fa-times text-sm"></i></button>
+function createGuruModal(account = null) {
+    const editing = account !== null;
+    const roles = [
+        ['admin', 'Admin'],
+        ['kepsek', 'Kepala Sekolah'],
+        ['sekretaris', 'Sekretaris'],
+        ['bendahara', 'Bendahara'],
+        ['inventaris', 'Inventaris & Prestasi']
+    ];
+    const currentRoleVal = account?.role === 'pencatat' ? 'inventaris' : (account?.role || 'inventaris');
+    const options = roles.map(([value, label]) =>
+        `<option value="${value}" ${currentRoleVal === value ? 'selected' : ''}>${label}</option>`
+    ).join('');
+    const field = 'w-full bg-gray-50 border border-gray-200 text-gray-900 text-sm rounded-lg p-2.5';
+    return `
+        <form onsubmit="saveGuru(event, ${editing})">
+            <div class="px-5 py-4 border-b border-gray-100">
+                <h3 class="font-bold text-base text-gray-800">${editing ? 'Edit akun staf' : 'Tambah akun staf'}</h3>
             </div>
-            <form onsubmit="saveGuru(event, ${isEdit})" style="display:flex;flex-direction:column;min-height:0;" class="flex-1">
-                <!-- Area isian (satu-satunya yang scroll) -->
-                <div class="px-6 py-4 space-y-3 overflow-y-auto flex-1" style="min-height:0;">
-                <!-- Role -->
-                <div>
-                    <label class="block mb-1 text-xs font-bold text-gray-500 uppercase tracking-wide">Role</label>
-                    <select name="role" id="roleGuruSelect" onchange="toggleWaliKelasSection(this.value)"
-                        class="w-full bg-gray-50 border border-gray-200 text-gray-900 text-sm rounded-lg focus:ring-blue-500 focus:border-blue-500 p-2.5 transition-all">
-                        ${roleOptions}
-                    </select>
-                    <p class="text-[10px] text-gray-400 mt-1">"Wali Kelas" tetap bisa sekaligus mengajar mapel di kelas lain — atur lewat "Kelola Kelas & Mapel" di bawah.</p>
-                </div>
-                <!-- Username & Password (2 kolom) -->
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div>
-                        <label class="block mb-1 text-xs font-bold text-gray-500 uppercase tracking-wide">Username</label>
-                        <input name="username" value="${guru?.username || ''}" placeholder="Otomatis dari NIP"
-                            class="w-full bg-gray-50 border border-gray-200 text-gray-900 text-sm rounded-lg focus:ring-blue-500 focus:border-blue-500 p-2.5 transition-all">
-                    </div>
-                    <div>
-                        <label class="block mb-1 text-xs font-bold text-gray-500 uppercase tracking-wide">Password</label>
-                        <input name="password" value="${guru?.password || ''}" placeholder="Otomatis dari NIP"
-                            class="w-full bg-gray-50 border border-gray-200 text-gray-900 text-sm rounded-lg focus:ring-blue-500 focus:border-blue-500 p-2.5 transition-all">
-                    </div>
-                </div>
-                <!-- NIP -->
-                <div>
-                    <label class="block mb-1 text-xs font-bold text-gray-500 uppercase tracking-wide">NIP/NUPTK <span class="normal-case font-normal text-gray-400">(opsional)</span></label>
-                    <input name="nip" value="${guru?.nip || ''}" placeholder="Kosongkan jika akun bersama"
-                        class="w-full bg-gray-50 border border-gray-200 text-gray-900 text-sm rounded-lg focus:ring-blue-500 focus:border-blue-500 p-2.5 transition-all">
-                    <p class="text-[10px] text-gray-400 mt-1">Jika diisi, Username &amp; Password yang dikosongkan otomatis memakai NIP.</p>
-                </div>
-                <!-- Wali Kelas (homeroom) -->
-                <div id="waliKelasSection" class="${currentRole === 'walikelas' ? '' : 'hidden'}">
-                    <label class="block mb-1 text-xs font-bold text-gray-500 uppercase tracking-wide">Kelas yang Diwalikan</label>
-                    <select name="kelasWali" class="w-full bg-gray-50 border border-gray-200 text-gray-900 text-sm rounded-lg focus:ring-blue-500 focus:border-blue-500 p-2.5 transition-all">
-                        ${kelasWaliOptions}
-                    </select>
-                </div>
-                <!-- Kelas & Mapel yang diajar (WAJIB untuk Guru Pengajar) -->
-                <div class="bg-blue-50 border border-blue-100 rounded-lg p-3">
-                    <label class="block mb-2 text-xs font-bold text-gray-500 uppercase tracking-wide">Kelas &amp; Mapel yang Diampu <span class="normal-case font-normal text-gray-400">(wajib untuk Guru Pengajar)</span></label>
-                    <div id="guruMengajarRows" class="space-y-2 mb-2"></div>
-                    <button type="button" onclick="addMengajarRow('', '', 'guruMengajarRows')" class="w-full border border-dashed border-blue-300 bg-white/60 text-blue-700 py-2 rounded-lg text-xs font-bold hover:bg-white transition">
-                        <i class="fas fa-plus mr-1"></i> Tambah Kelas + Mapel
-                    </button>
-                </div>
-                ${isEdit ? `<input type="hidden" name="oldUsername" value="${guru.username}">` : ''}
-                </div>
-                <!-- Footer tombol (tetap di bawah, tidak ikut scroll) -->
-                <div class="shrink-0 flex gap-2 px-6 py-3 border-t border-gray-100 bg-gray-50/80 rounded-b-2xl">
-                    <button type="button" onclick="closeModal()" class="flex-1 bg-white border border-gray-200 text-gray-600 py-2.5 rounded-xl text-sm font-bold hover:bg-gray-100 transition">Batal</button>
-                    <button type="submit" class="flex-1 bg-[#1b2a4a] hover:bg-[#152238] text-white py-2.5 rounded-xl text-sm font-bold shadow transition active:scale-95">Simpan</button>
-                </div>
-            </form>
-        </div>`;
-    }
-    function toggleWaliKelasSection(role) {
-        const section = document.getElementById('waliKelasSection');
-        if (!section) return;
-        if (role === 'walikelas') {
-            section.classList.remove('hidden');
-        } else {
-            section.classList.add('hidden');
-        }
-    }
+            <div class="px-5 py-4 space-y-3">
+                <label class="block text-xs font-semibold text-gray-700">Role
+                    <select class="${field} mt-1" name="role" required>${options}</select>
+                </label>
+                <label class="block text-xs font-semibold text-gray-700">Username
+                    <input class="${field} mt-1" name="username" value="${escapeHtml(account?.username || '')}" required autocomplete="off">
+                </label>
+                <label class="block text-xs font-semibold text-gray-700">Password
+                    <input class="${field} mt-1" type="password" name="password" autocomplete="new-password"
+                        ${editing ? 'placeholder="Kosongkan jika tidak diubah"' : 'required'}>
+                </label>
+                ${editing ? `<input type="hidden" name="oldUsername" value="${escapeHtml(account.username)}">` : ''}
+            </div>
+            <div class="flex flex-wrap justify-end gap-2 px-5 py-3 border-t border-gray-100">
+                <button type="button" onclick="closeModal()" class="record-action-button rounded-lg px-4 py-2 text-sm font-semibold">Batal</button>
+                <button type="submit" class="bg-[#14532d] text-white rounded-lg px-4 py-2 text-sm font-semibold">Simpan</button>
+            </div>
+        </form>`;
+}
 
     // ==========================================
     // KELOLA KELAS & MATA PELAJARAN GURU (multi kelas, multi mapel)
@@ -219,7 +124,7 @@ function renderGuruRows(data, startIdx) {
             <div class="flex items-center justify-between px-6 pt-5 pb-4 border-b border-gray-100">
                 <div>
                     <h3 class="font-bold text-base text-gray-800">Kelas & Mata Pelajaran</h3>
-                    <p class="text-xs text-gray-500">${namaGuru || nip}</p>
+                    <p class="text-xs text-gray-500">${escapeHtml(namaGuru || nip)}</p>
                 </div>
                 <button onclick="closeModal()" class="text-gray-400 hover:text-gray-600 w-7 h-7 flex items-center justify-center rounded-lg hover:bg-gray-100 transition"><i class="fas fa-times text-sm"></i></button>
             </div>
@@ -232,7 +137,7 @@ function renderGuruRows(data, startIdx) {
                 </button>
                 <div class="flex gap-2">
                     <button type="button" onclick="closeModal()" class="flex-1 bg-gray-100 text-gray-600 py-2.5 rounded-xl text-sm font-bold hover:bg-gray-200 transition">Batal</button>
-                    <button type="button" id="btnSaveMengajar" onclick="saveMengajarRows('${nip}')" class="flex-1 bg-[#1b2a4a] hover:bg-[#152238] text-white py-2.5 rounded-xl text-sm font-bold shadow transition active:scale-95">Simpan</button>
+                    <button type="button" id="btnSaveMengajar" onclick="saveMengajarRows('${nip}')" class="flex-1 bg-[#14532d] hover:bg-[#123c25] text-white py-2.5 rounded-xl text-sm font-bold shadow transition active:scale-95">Simpan</button>
                 </div>
             </div>
         </div>`, 'max-w-md');
@@ -356,25 +261,8 @@ function saveGuru(e, isEdit) {
     const fd = new FormData(form);
     const username = fd.get('username'); 
     const password = fd.get('password');
-    const nip = fd.get('nip') || '';
-    const role = fd.get('role') || 'guru';
-    const kelasWali = role === 'walikelas' ? (fd.get('kelasWali') || '') : '';
-    const token = currentUser ? currentUser.token : null;
-
-    // Kumpulkan penugasan kelas+mapel — WAJIB untuk role Guru Pengajar
-    const mengajar = [];
-    document.querySelectorAll('#guruMengajarRows > div').forEach(function (row) {
-        const k = (row.querySelector('.mengajar-kelas')?.value || '').trim();
-        const m = (row.querySelector('.mengajar-mapel')?.value || '').trim();
-        if (k && m) mengajar.push({ kelas: k, mata_pelajaran: m });
-    });
-    if (role === 'guru' && mengajar.length === 0) {
-        btn.disabled = false;
-        btn.innerHTML = originalText;
-        btn.classList.remove('opacity-75', 'cursor-not-allowed');
-        showAlert('error', 'Akun Guru Pengajar wajib memiliki minimal 1 penugasan Kelas + Mapel. Klik "Tambah Kelas + Mapel" untuk mengisi.');
-        return;
-    }
+    const role = fd.get('role');
+    const token = currentUser.token;
     const onComplete = (r) => {
         btn.disabled = false;
         btn.innerHTML = originalText;
@@ -394,38 +282,15 @@ function saveGuru(e, isEdit) {
         btn.classList.remove('opacity-75', 'cursor-not-allowed');
         showAlert('error', String(error && error.message ? error.message : error).replace(/^Error:\s*/, ''));
     };
-    if (isEdit) {
-        const oldUsername = fd.get('oldUsername');
-        syncMapelBaruKeMaster(mengajar).then(() => {
-            siakadRun
-                .withSuccessHandler(onComplete)
-                .withFailureHandler(onFailure)
-                .updateGuru(token, oldUsername, username, password, '', nip, role, kelasWali, mengajar);
-        });
-    } else {
-        syncMapelBaruKeMaster(mengajar).then(() => {
-            siakadRun
-                .withSuccessHandler(onComplete)
-                .withFailureHandler(onFailure)
-                .addGuru(token, username, password, '', nip, role, kelasWali, mengajar);
-        });
-    }
+    const request = siakadRun.withSuccessHandler(onComplete).withFailureHandler(onFailure);
+    if (isEdit) request.updateGuru(token, fd.get('oldUsername'), username, password, '', null, role);
+    else request.addGuru(token, username, password, '', null, role);
 }
     function triggerImportGuru() {
         document.getElementById('fileInputGuru').click();
     }
     async function handleFileImportGuru(input) {
-        const file = input.files[0];
-        if (!file) return;
-        showLoading(); 
-        await ensureLib('xlsx');
-        const reader = new FileReader();
-        reader.onload = function(e) {
-            const data = new Uint8Array(e.target.result);
-            const workbook = XLSX.read(data, { type: 'array' });
-            const firstSheetName = workbook.SheetNames[0];
-            const worksheet = workbook.Sheets[firstSheetName];
-            const jsonData = XLSX.utils.sheet_to_json(worksheet, { defval: "" });
+        await readSpreadsheetImport(input, jsonData => {
             if (jsonData.length === 0) {
                 hideLoading();
                 showAlert('error', 'File Excel kosong atau format salah.');
@@ -435,31 +300,22 @@ function saveGuru(e, isEdit) {
             const firstRow = jsonData[0];
             const hasUser = firstRow.hasOwnProperty('Username');
             const hasPass = firstRow.hasOwnProperty('Password');
-            if (!hasUser || !hasPass) {
+            if (!hasUser || !hasPass || !firstRow.hasOwnProperty('Role')) {
                 hideLoading();
-                showAlert('error', 'Format Excel salah! Pastikan ada kolom header: Username dan Password.');
+                showAlert('error', 'Format Excel salah! Pastikan ada kolom Username, Password, dan Role.');
                 input.value = '';
                 return;
             }
             processImportGuru(jsonData, input);
-        };
-        reader.onerror = function() {
-            hideLoading();
-            showAlert('error', 'Gagal membaca file.');
-            input.value = '';
-        };
-        reader.readAsArrayBuffer(file);
+        });
     }
     function processImportGuru(data, inputElement) {
         const formattedData = data.map(row => {
             const clean = importField;
             return {
-                nama: clean(row, ['Nama', 'Nama Guru'], false),
-                nip: clean(row, ['NIP', 'Nip'], false),
                 username: clean(row, ['Username'], false),
                 password: clean(row, ['Password'], false),
-                role: clean(row, ['Role', 'role'], false) || 'guru',
-                kelas: clean(row, ['Kelas', 'Wali Kelas'], false)
+                role: clean(row, ['Role', 'role'], false)
             };
         });
         siakadRun
@@ -470,7 +326,7 @@ function saveGuru(e, isEdit) {
                     tableState.guru.fullData = []; 
                     loadDataGuru(); 
                     let msg = `Berhasil: ${res.added}, Gagal/Duplikat: ${res.skipped}`;
-                    showAlert('success', 'Import Guru Selesai! ' + msg);
+                    showAlert('success', 'Import akun staf selesai. ' + msg);
                 } else {
                     showAlert('error', res.message);
                 }
@@ -494,8 +350,8 @@ function saveGuru(e, isEdit) {
             showCancelButton: true,
             confirmButtonText: 'Sinkron Sekarang',
             cancelButtonText: 'Batal',
-            confirmButtonColor: '#1b2a4a',
-            cancelButtonColor: '#6b7280',
+            confirmButtonColor: '#14532d',
+            cancelButtonColor: '#6f7c73',
             reverseButtons: true
         }).then(res => {
             if (!res.isConfirmed) return;

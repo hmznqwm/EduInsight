@@ -9,6 +9,30 @@ var sikasStudents = [];
 var sikasBills = [];
 var sikasSelectedBills = {};
 var sikasDetailStudent = null;
+var sikasTagihanPage = 1;
+var SIKAS_TAGIHAN_PAGE_SIZE = 10;
+var sikasDetailShowAll = false;
+var SIKAS_DETAIL_LIMIT = 10;
+
+function sikasToggleDetailShowAll() {
+  sikasDetailShowAll = !sikasDetailShowAll;
+  sikasRenderDetailBills();
+}
+
+function _sikasCompareNewestBill(a, b) {
+  const ca = a.dibuatPada || '';
+  const cb = b.dibuatPada || '';
+  if (cb !== ca) return cb > ca ? 1 : -1;
+  const ia = a.id || '';
+  const ib = b.id || '';
+  if (ib !== ia) return ib > ia ? 1 : -1;
+  return 0;
+}
+
+function sikasChangeTagihanPage(delta) {
+  sikasTagihanPage = Math.max(1, sikasTagihanPage + delta);
+  sikasRenderTagihanStudents();
+}
 
 function sikasNormalizeStudent(row, idx) {
   return {
@@ -31,7 +55,8 @@ function sikasNormalizeBill(row, idx) {
     nominal: Number(row.Nominal || row.nominal || 0),
     jatuhTempo: String(row.JatuhTempo || row.jatuhTempo || ''),
     status: row.Status || row.status || 'Belum Lunas',
-    bulan: row.Bulan || row.bulan || ''
+    bulan: row.Bulan || row.bulan || '',
+    dibuatPada: String(row.DibuatPada || row.dibuatPada || row.dibuat_pada || '')
   };
 }
 
@@ -58,20 +83,20 @@ function sikasRenderTagihan() {
     if (statsEl) {
       statsEl.innerHTML =
         '<div class="bg-white rounded-xl p-3 border border-gray-100 shadow-sm flex items-center gap-3">' +
-          '<div class="w-10 h-10 bg-[#e8ecf4] rounded-xl flex items-center justify-center shrink-0 border border-[#d0d8e8]"><i class="fas fa-wallet text-[#1b2a4a] text-sm"></i></div>' +
-          '<div class="min-w-0"><p class="text-[10px] font-semibold text-[#8fa3c0] uppercase tracking-wider">Total Tagihan</p><h3 class="text-sm font-black text-gray-900 leading-none mt-1 truncate">' + sikasRupiah(totalUnpaid + totalPaid) + '</h3></div>' +
+          '<div class="w-10 h-10 bg-[#e8f1e9] rounded-xl flex items-center justify-center shrink-0 border border-[#d4e4d7]"><i class="fas fa-wallet text-[#434343] text-sm"></i></div>' +
+          '<div class="min-w-0"><p class="text-[10px] font-semibold text-[#aeaeae] uppercase tracking-wider">Total Tagihan</p><h3 class="text-sm font-black text-gray-900 leading-none mt-1 truncate">' + sikasRupiah(totalUnpaid + totalPaid) + '</h3></div>' +
         '</div>' +
         '<div class="bg-white rounded-xl p-3 border border-gray-100 shadow-sm flex items-center gap-3">' +
           '<div class="w-10 h-10 bg-amber-50 rounded-xl flex items-center justify-center shrink-0 border border-amber-100"><i class="fas fa-clock text-amber-500 text-sm"></i></div>' +
-          '<div class="min-w-0"><p class="text-[10px] font-semibold text-[#8fa3c0] uppercase tracking-wider">Belum Lunas</p><h3 class="text-sm font-black text-amber-650 leading-none mt-1 truncate">' + sikasRupiah(totalUnpaid) + '</h3></div>' +
+          '<div class="min-w-0"><p class="text-[10px] font-semibold text-[#aeaeae] uppercase tracking-wider">Belum Lunas</p><h3 class="text-sm font-black text-amber-650 leading-none mt-1 truncate">' + sikasRupiah(totalUnpaid) + '</h3></div>' +
         '</div>' +
         '<div class="bg-white rounded-xl p-3 border border-gray-100 shadow-sm flex items-center gap-3">' +
-          '<div class="w-10 h-10 bg-[#e8ecf4] rounded-xl flex items-center justify-center shrink-0 border border-[#d0d8e8]"><i class="fas fa-check-circle text-[#1b2a4a] text-sm"></i></div>' +
-          '<div class="min-w-0"><p class="text-[10px] font-semibold text-[#8fa3c0] uppercase tracking-wider">Sudah Lunas</p><h3 class="text-sm font-black text-[#1b2a4a] leading-none mt-1 truncate">' + sikasRupiah(totalPaid) + '</h3></div>' +
+          '<div class="w-10 h-10 bg-[#e8f1e9] rounded-xl flex items-center justify-center shrink-0 border border-[#d4e4d7]"><i class="fas fa-check-circle text-[#434343] text-sm"></i></div>' +
+          '<div class="min-w-0"><p class="text-[10px] font-semibold text-[#aeaeae] uppercase tracking-wider">Sudah Lunas</p><h3 class="text-sm font-black text-[#434343] leading-none mt-1 truncate">' + sikasRupiah(totalPaid) + '</h3></div>' +
         '</div>' +
         '<div class="bg-white rounded-xl p-3 border border-gray-100 shadow-sm flex items-center gap-3">' +
-          '<div class="w-10 h-10 bg-[#e8ecf4] rounded-xl flex items-center justify-center shrink-0 border border-[#d0d8e8]"><i class="fas fa-user-graduate text-[#1b2a4a] text-sm"></i></div>' +
-          '<div class="min-w-0"><p class="text-[10px] font-semibold text-[#8fa3c0] uppercase tracking-wider">Siswa Aktif</p><h3 class="text-sm font-black text-gray-900 leading-none mt-1 truncate">' + sikasStudents.length + '</h3></div>' +
+          '<div class="w-10 h-10 bg-[#e8f1e9] rounded-xl flex items-center justify-center shrink-0 border border-[#d4e4d7]"><i class="fas fa-user-graduate text-[#434343] text-sm"></i></div>' +
+          '<div class="min-w-0"><p class="text-[10px] font-semibold text-[#aeaeae] uppercase tracking-wider">Siswa Aktif</p><h3 class="text-sm font-black text-gray-900 leading-none mt-1 truncate">' + sikasStudents.length + '</h3></div>' +
         '</div>';
     }
     sikasRenderTagihanStudents();
@@ -89,8 +114,10 @@ function sikasGroupBills(jenisFilter) {
     // Lewati tagihan milik siswa yang sudah dihapus (tidak ada di daftar siswa aktif)
     const siswaAda = sikasStudents.find(function (s) { return s.id === b.siswaId; });
     if (!siswaAda) return;
-    if (!groups[b.siswaId]) groups[b.siswaId] = { siswaId: b.siswaId, bills: [], totalUnpaid: 0, unpaidCount: 0 };
+    if (!groups[b.siswaId]) groups[b.siswaId] = { siswaId: b.siswaId, bills: [], totalUnpaid: 0, unpaidCount: 0, latestCreatedAt: '', latestBillId: '' };
     groups[b.siswaId].bills.push(b);
+    if ((b.dibuatPada || '') > groups[b.siswaId].latestCreatedAt) groups[b.siswaId].latestCreatedAt = b.dibuatPada || '';
+    if ((b.id || '') > groups[b.siswaId].latestBillId) groups[b.siswaId].latestBillId = b.id || '';
     if (b.status === 'Belum Lunas') { groups[b.siswaId].totalUnpaid += b.nominal; groups[b.siswaId].unpaidCount++; }
   });
   const list = [];
@@ -98,9 +125,14 @@ function sikasGroupBills(jenisFilter) {
     const g = groups[sid];
     const st = sikasStudents.find(function (s) { return s.id === sid; });
     if (!st) return; // Pastikan tidak tampil jika siswa tidak ditemukan
-    list.push({ student: st, bills: g.bills, totalUnpaid: g.totalUnpaid, unpaidCount: g.unpaidCount });
+    g.bills.sort(_sikasCompareNewestBill);
+    list.push({ student: st, bills: g.bills, totalUnpaid: g.totalUnpaid, unpaidCount: g.unpaidCount, latestCreatedAt: g.latestCreatedAt, latestBillId: g.latestBillId });
   });
-  list.sort(function (a, b) { return (a.student.nama || '').localeCompare(b.student.nama || ''); });
+  list.sort(function (a, b) {
+    if (b.latestCreatedAt !== a.latestCreatedAt) return b.latestCreatedAt > a.latestCreatedAt ? 1 : -1;
+    if (b.latestBillId !== a.latestBillId) return b.latestBillId > a.latestBillId ? 1 : -1;
+    return (a.student.nama || '').localeCompare(b.student.nama || '');
+  });
   return list;
 }
 
@@ -118,48 +150,71 @@ function sikasRenderTagihanStudents() {
   if (!jenisFilter) {
     sikasStudents.forEach(function (s) {
       if (!groups.find(function (g) { return g.student.id === s.id; })) {
-        groups.push({ student: s, bills: [], totalUnpaid: 0, unpaidCount: 0 });
+        groups.push({ student: s, bills: [], totalUnpaid: 0, unpaidCount: 0, latestCreatedAt: '', latestBillId: '' });
       }
     });
   }
-  groups.sort(function (a, b) { return (a.student.nama || '').localeCompare(b.student.nama || ''); });
-  let rows = '';
-  groups.forEach(function (g) {
-    if (filter === 'Belum Lunas' && g.unpaidCount === 0) return;
-    if (filter === 'Lunas' && g.unpaidCount > 0) return;
+  groups.sort(function (a, b) {
+    if ((b.latestCreatedAt || '') !== (a.latestCreatedAt || '')) return (b.latestCreatedAt || '') > (a.latestCreatedAt || '') ? 1 : -1;
+    if ((b.latestBillId || '') !== (a.latestBillId || '')) return (b.latestBillId || '') > (a.latestBillId || '') ? 1 : -1;
+    return (a.student.nama || '').localeCompare(b.student.nama || '');
+  });
+  const filteredGroups = groups.filter(function (g) {
+    if (filter === 'Belum Lunas' && g.unpaidCount === 0) return false;
+    if (filter === 'Lunas' && g.unpaidCount > 0) return false;
     if (searchQ) {
       const nama = (g.student.nama || '').toLowerCase();
       const nisn = (g.student.nisn || '').toLowerCase();
       const kelas = (g.student.kelas || '').toLowerCase();
-      if (!nama.includes(searchQ) && !nisn.includes(searchQ) && !kelas.includes(searchQ)) return;
+      if (!nama.includes(searchQ) && !nisn.includes(searchQ) && !kelas.includes(searchQ)) return false;
     }
-    const isEmpty = g.bills.length === 0;
-    rows += '<div class="flex items-center justify-between p-3 rounded-xl hover:bg-[#f4f6fb] transition-colors cursor-pointer border border-gray-100 mb-2" onclick="sikasOpenTagihanDetail(\'' + g.student.id + '\')">' +
-      '<div class="flex items-center gap-3 min-w-0">' +
-        '<div class="w-10 h-10 rounded-full bg-[#e8ecf4] flex items-center justify-center text-[#152238] font-bold text-sm shrink-0 border border-[#d0d8e8]">' + g.student.initial + '</div>' +
-        '<div class="min-w-0"><p class="text-sm font-bold text-[#1b2a4a] truncate">' + g.student.nama + '</p><p class="text-xs text-[#5b7aaa] truncate">' + g.student.nisn + ' • ' + g.student.kelas + '</p></div>' +
-      '</div>' +
-      '<div class="text-right shrink-0">' +
-        '<p class="text-base font-black ' + (isEmpty ? 'text-[#8fa3c0]' : (g.unpaidCount > 0 ? 'text-amber-700' : 'text-[#0f1d35]')) + '">' + (isEmpty ? 'Tidak ada tagihan' : sikasRupiah(g.totalUnpaid)) + '</p>' +
-        '<p class="text-xs text-[#5b7aaa] font-medium">' + (isEmpty ? '0 belum lunas' : g.unpaidCount + ' belum lunas') + '</p>' +
-      '</div></div>';
+    return true;
   });
-  if (!rows) {
+  const footerEl = document.getElementById('footer-sikas-tagihan');
+  if (filteredGroups.length === 0) {
     const searchEl2 = document.getElementById('sikas-tagihan-search');
     const sq = searchEl2 ? searchEl2.value.trim() : '';
     el.innerHTML = sq
-      ? '<div class="text-center py-10 text-[#8fa3c0] text-sm"><i class="fas fa-search text-lg mb-2 block text-[#1b2a4a]"></i>Tidak ada siswa yang cocok dengan "<b class=\"text-[#1b2a4a]\">' + sq + '</b>".</div>'
-      : '<div class="text-center py-10 text-[#8fa3c0] text-sm">Belum ada data siswa.</div>';
-  } else {
-    el.innerHTML = rows;
+      ? '<div class="text-center py-10 text-[#aeaeae] text-sm"><i class="fas fa-search text-lg mb-2 block text-[#434343]"></i>Tidak ada siswa yang cocok dengan "<b class=\"text-[#434343]\">' + sq + '</b>".</div>'
+      : '<div class="text-center py-10 text-[#aeaeae] text-sm">Belum ada data siswa.</div>';
+    if (footerEl) footerEl.classList.add('hidden');
+    return;
   }
+  const totalPages = Math.max(1, Math.ceil(filteredGroups.length / SIKAS_TAGIHAN_PAGE_SIZE));
+  if (sikasTagihanPage > totalPages) sikasTagihanPage = totalPages;
+  const startIdx = (sikasTagihanPage - 1) * SIKAS_TAGIHAN_PAGE_SIZE;
+  const pagedGroups = filteredGroups.slice(startIdx, startIdx + SIKAS_TAGIHAN_PAGE_SIZE);
+  if (footerEl) {
+    footerEl.classList.remove('hidden');
+    const infoEl = document.getElementById('info-sikas-tagihan');
+    const prevBtn = document.getElementById('btn-prev-sikas-tagihan');
+    const nextBtn = document.getElementById('btn-next-sikas-tagihan');
+    if (infoEl) infoEl.textContent = (startIdx + 1) + '–' + (startIdx + pagedGroups.length) + ' dari ' + filteredGroups.length;
+    if (prevBtn) prevBtn.disabled = sikasTagihanPage <= 1;
+    if (nextBtn) nextBtn.disabled = sikasTagihanPage >= totalPages;
+  }
+  let rows = '';
+  pagedGroups.forEach(function (g) {
+    const isEmpty = g.bills.length === 0;
+    rows += '<div class="flex items-center justify-between p-3 rounded-xl hover:bg-[#f5faf7] transition-colors cursor-pointer border border-gray-100 mb-2" onclick="sikasOpenTagihanDetail(\'' + g.student.id + '\')">' +
+      '<div class="flex items-center gap-3 min-w-0">' +
+        '<div class="w-10 h-10 rounded-full bg-[#e8f1e9] flex items-center justify-center text-[#313131] font-bold text-sm shrink-0 border border-[#d4e4d7]">' + g.student.initial + '</div>' +
+        '<div class="min-w-0"><p class="text-sm font-bold text-[#434343] truncate">' + g.student.nama + '</p><p class="text-xs text-[#696969] truncate">' + g.student.nisn + ' • ' + g.student.kelas + '</p></div>' +
+      '</div>' +
+      '<div class="text-right shrink-0">' +
+        '<p class="text-base font-black ' + (isEmpty ? 'text-[#aeaeae]' : (g.unpaidCount > 0 ? 'text-amber-700' : 'text-[#272727]')) + '">' + (isEmpty ? 'Tidak ada tagihan' : sikasRupiah(g.totalUnpaid)) + '</p>' +
+        '<p class="text-xs text-[#696969] font-medium">' + (isEmpty ? '0 belum lunas' : g.unpaidCount + ' belum lunas') + '</p>' +
+      '</div></div>';
+  });
+  el.innerHTML = rows;
 }
 
-function sikasFilterTagihanStudents() { sikasRenderTagihanStudents(); }
+function sikasFilterTagihanStudents() { sikasTagihanPage = 1; sikasRenderTagihanStudents(); }
 
 function sikasOpenTagihanDetail(siswaId) {
   sikasDetailStudent = sikasStudents.find(function (s) { return s.id === siswaId; });
   if (!sikasDetailStudent) return;
+  sikasDetailShowAll = false;
   document.getElementById('sikas-tagihan-students').closest('.bg-white').classList.add('hidden');
   document.getElementById('sikas-tagihan-detail').classList.remove('hidden');
   document.getElementById('sikas-tagihan-detail-avatar').textContent = sikasDetailStudent.initial;
@@ -178,39 +233,63 @@ function sikasBackToTagihanList() {
 function sikasRenderDetailBills() {
   // Tagihan yang sudah Lunas tidak ditampilkan di Manajemen Tagihan
   const allBills = sikasBills.filter(function (b) { return b.siswaId === sikasDetailStudent.id; });
-  const bills = allBills.filter(function (b) { return b.status !== 'Lunas'; });
+  const bills = allBills.filter(function (b) { return b.status !== 'Lunas'; }).sort(_sikasCompareNewestBill);
+  const visibleBills = (!sikasDetailShowAll && bills.length > SIKAS_DETAIL_LIMIT)
+    ? bills.slice(0, SIKAS_DETAIL_LIMIT)
+    : bills;
   const tbody = document.getElementById('sikas-tagihan-detail-bills');
   let rows = '';
-  bills.forEach(function (b) {
+  visibleBills.forEach(function (b) {
     const checked = sikasSelectedBills[b.id] ? 'checked' : '';
     const statusHtml = b.status === 'Lunas'
-      ? '<span class="text-xs px-2.5 py-1 bg-[#e8ecf4] text-[#0f1d35] rounded-full font-bold border border-[#d0d8e8]">✓ Lunas</span>'
+      ? '<span class="text-xs px-2.5 py-1 bg-[#e8f1e9] text-[#272727] rounded-full font-bold border border-[#d4e4d7]">✓ Lunas</span>'
       : '<span class="text-xs px-2.5 py-1 bg-amber-50 text-amber-800 rounded-full font-bold border border-amber-200">Belum Lunas</span>';
     const overdue = b.status === 'Belum Lunas' ? sikasDaysOverdue(b.jatuhTempo) : 0;
-    rows += '<tr>' +
-      '<td class="px-4 py-2.5 text-center"><input type="checkbox" class="sikas-detail-cb w-3.5 h-3.5 rounded accent-[#1b2a4a]" data-id="' + b.id + '" ' + checked + ' onchange="sikasToggleDetailBill(this)"></td>' +
-      '<td class="px-4 py-2.5 text-sm font-semibold text-[#0f1d35]">' + b.jenis + (overdue > 0 ? ' <span class="text-[10px] px-1.5 py-0.5 bg-red-50 text-red-600 rounded-full font-bold">Telat ' + overdue + ' hari</span>' : '') + '</td>' +
-      '<td class="px-4 py-2.5 text-sm font-bold text-[#0f1d35]">' + sikasRupiah(b.nominal) + '</td>' +
-      '<td class="px-4 py-2.5 text-sm text-[#3d5478]">' + sikasDate(b.jatuhTempo) + '</td>' +
+    rows += '<tr class="select-row-target bill-selection-card' + (checked ? ' selected-row' : '') + '" data-type="tagihan" data-id="' + b.id + '" tabindex="0" aria-selected="' + Boolean(checked) + '">' +
+      '<td class="px-4 py-2.5 text-center"><input type="checkbox" hidden tabindex="-1" class="sikas-detail-cb w-3.5 h-3.5 rounded accent-[#14532d]" data-id="' + b.id + '" ' + checked + ' onchange="sikasToggleDetailBill(this)"></td>' +
+      '<td class="px-4 py-2.5 text-sm font-semibold text-[#272727]"><span class="row-selection-hint"><i class="fas fa-receipt" aria-hidden="true"></i><i class="fas fa-check" aria-hidden="true"></i></span>' + b.jenis + (overdue > 0 ? ' <span class="text-[10px] px-1.5 py-0.5 bg-red-50 text-red-600 rounded-full font-bold">Telat ' + overdue + ' hari</span>' : '') + '</td>' +
+      '<td class="px-4 py-2.5 text-sm font-bold text-[#272727]">' + sikasRupiah(b.nominal) + '</td>' +
+      '<td class="px-4 py-2.5 text-sm text-[#636363]">' + sikasDate(b.jatuhTempo) + '</td>' +
       '<td class="px-4 py-2.5">' + statusHtml + '</td>' +
       '<td class="px-4 py-2.5 text-center"><button onclick="sikasDeleteBill(\'' + b.id + '\')" class="text-red-500 hover:text-red-700 hover:bg-red-50 p-1.5 rounded-lg transition-colors text-sm font-bold" title="Hapus tagihan"><i class="fas fa-trash"></i></button></td>' +
       '</tr>';
   });
+  if (bills.length > SIKAS_DETAIL_LIMIT) {
+    rows += '<tr><td colspan="6" class="px-4 py-3 text-center bg-[#f5faf7]/50">' +
+      '<button type="button" onclick="sikasToggleDetailShowAll()" class="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-xl bg-white border border-[#d4e4d7] hover:bg-[#e8f1e9] text-[#14532d] text-xs font-bold transition shadow-sm">' +
+      (sikasDetailShowAll
+        ? '<i class="fas fa-chevron-up text-[10px]"></i> Tampilkan 10 terbaru'
+        : '<i class="fas fa-chevron-down text-[10px]"></i> Lihat lainnya (' + (bills.length - SIKAS_DETAIL_LIMIT) + ' tagihan lainnya)') +
+      '</button></td></tr>';
+  }
   tbody.innerHTML = rows || (allBills.length > 0
-    ? '<tr><td colspan="6" class="p-8 text-center text-[#8fa3c0] text-sm"><i class="fas fa-circle-check text-green-500 mb-2 block text-lg"></i>Semua tagihan siswa ini sudah lunas.</td></tr>'
-    : '<tr><td colspan="6" class="p-8 text-center text-[#8fa3c0] text-sm">Tidak ada tagihan untuk siswa ini.</td></tr>');
+    ? '<tr><td colspan="6" class="p-8 text-center text-[#aeaeae] text-sm"><i class="fas fa-circle-check text-green-500 mb-2 block text-lg"></i>Semua tagihan siswa ini sudah lunas.</td></tr>'
+    : '<tr><td colspan="6" class="p-8 text-center text-[#aeaeae] text-sm">Tidak ada tagihan untuk siswa ini.</td></tr>');
   const totalUnpaid = bills.reduce(function (s, b) { return s + b.nominal; }, 0);
   const selCount = Object.keys(sikasSelectedBills).length;
   document.getElementById('sikas-tagihan-detail-summary').innerHTML =
     '<span>Tagihan aktif: <b>' + bills.length + '</b> — Belum lunas: <b>' + sikasRupiah(totalUnpaid) + '</b></span>' +
     '<span>Dipilih: <b id="sikas-sel-count">' + selCount + '</b></span>';
   const ca = document.getElementById('sikas-tagihan-check-all');
-  if (ca) ca.checked = bills.length > 0 && bills.every(function (b) { return !!sikasSelectedBills[b.id]; });
+  syncSelectAllIndicator(ca, tbody.querySelectorAll('.sikas-detail-cb'));
 }
 
 function sikasToggleDetailBill(cb) {
-  const id = cb.getAttribute('data-id');
-  if (cb.checked) sikasSelectedBills[id] = true; else delete sikasSelectedBills[id];
+  sikasSelectDetailBill(cb.dataset.id, cb.checked);
+}
+
+function sikasSelectDetailBill(id, checked) {
+  if (checked) sikasSelectedBills[id] = true; else delete sikasSelectedBills[id];
+  const cb = document.querySelector('.sikas-detail-cb[data-id="' + CSS.escape(id) + '"]');
+  if (cb) {
+    cb.checked = checked;
+    const row = cb.closest('.select-row-target');
+    row.classList.toggle('selected-row', checked);
+    row.setAttribute('aria-selected', String(checked));
+  }
+  const all = document.getElementById('sikas-tagihan-check-all');
+  const rows = [...document.querySelectorAll('.sikas-detail-cb')];
+  syncSelectAllIndicator(all, rows);
   const cnt = document.getElementById('sikas-sel-count');
   if (cnt) cnt.textContent = Object.keys(sikasSelectedBills).length;
 }
@@ -220,9 +299,7 @@ function sikasToggleAllDetailBills(cb) {
   bills.forEach(function (b) {
     if (cb.checked) sikasSelectedBills[b.id] = true; else delete sikasSelectedBills[b.id];
   });
-  document.querySelectorAll('.sikas-detail-cb').forEach(function (c) { c.checked = cb.checked; });
-  const cnt = document.getElementById('sikas-sel-count');
-  if (cnt) cnt.textContent = Object.keys(sikasSelectedBills).length;
+  sikasRenderDetailBills();
 }
 
 async function sikasToggleBillStatus(billId) {
@@ -285,7 +362,7 @@ function sikasBuildWaMessage(st, bills) {
   msgLines.push('Demikian informasi kami sampaikan. Atas perhatian dan kerja sama Bapak/Ibu, kami ucapkan terima kasih.');
   msgLines.push('');
   msgLines.push('Hormat kami,');
-  msgLines.push('*SIAKAD V2*');
+  msgLines.push('*SIAKAD*');
   msgLines.push('Bendahara Sekolah');
   return msgLines.join('\n');
 }

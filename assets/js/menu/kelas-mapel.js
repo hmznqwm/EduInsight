@@ -108,11 +108,11 @@ function mkRenderList(kelasList) {
           </div>
           <div class="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity" id="kelas-actions-${ri}">
             <button onclick="mkBukaDetail('${nama}', ${ri})"
-              class="w-7 h-7 rounded-lg bg-gray-100 hover:bg-[#e8ecf4] text-gray-500 hover:text-[#1b2a4a] flex items-center justify-center transition" title="Lihat siswa">
+              class="w-7 h-7 rounded-lg bg-gray-100 hover:bg-[#e8f1e9] text-gray-500 hover:text-[#434343] flex items-center justify-center transition" title="Lihat siswa">
               <i class="fas fa-users text-[11px]"></i>
             </button>
             <button onclick="mkMulaiEdit(${ri})"
-              class="w-7 h-7 rounded-lg bg-gray-100 hover:bg-[#e8ecf4] text-gray-500 hover:text-[#1b2a4a] flex items-center justify-center transition" title="Edit nama">
+              class="w-7 h-7 rounded-lg bg-gray-100 hover:bg-[#e8f1e9] text-gray-500 hover:text-[#434343] flex items-center justify-center transition" title="Edit nama">
               <i class="fas fa-pen text-[11px]"></i>
             </button>
             <button id="btn-hapus-${ri}"
@@ -122,7 +122,7 @@ function mkRenderList(kelasList) {
           </div>
           <div class="hidden items-center gap-1" id="kelas-edit-actions-${ri}">
             <button onclick="mkSimpanEdit(${ri})"
-              class="w-7 h-7 rounded-lg bg-[#1b2a4a] hover:bg-[#152238] text-white flex items-center justify-center transition" title= - impan">
+              class="w-7 h-7 rounded-lg bg-[#14532d] hover:bg-[#123c25] text-white flex items-center justify-center transition" title= - impan">
               <i class="fas fa-check text-[11px]"></i>
             </button>
             <button onclick="mkBatalEdit(${ri})"
@@ -158,7 +158,7 @@ function mkBukaDetail(namaKelas, rowIndex) {
     panel.innerHTML = `
       <div class="px-4 py-3 border-b border-gray-100 flex items-center justify-between bg-gray-50/80">
         <div class="flex items-center gap-2.5">
-          <div class="w-7 h-7 rounded-lg bg-[#1b2a4a] flex items-center justify-center shrink-0">
+          <div class="w-7 h-7 rounded-lg bg-[#14532d] flex items-center justify-center shrink-0">
             <span class="text-white text-xs font-black">${namaKelas.substring(0,2).toUpperCase()}</span>
           </div>
           <div>
@@ -174,17 +174,17 @@ function mkBukaDetail(namaKelas, rowIndex) {
       <!-- Wali Kelas -->
       <div class="px-4 py-3 border-b border-gray-100 bg-white flex flex-col sm:flex-row sm:items-center gap-2">
         <div class="flex items-center gap-2 shrink-0">
-          <i class="fas fa-chalkboard-teacher text-[#1b2a4a] text-xs w-4 text-center"></i>
+          <i class="fas fa-chalkboard-teacher text-[#434343] text-xs w-4 text-center"></i>
           <span class="text-xs font-bold text-gray-600">Wali Kelas</span>
         </div>
         <div class="flex-1 flex items-center gap-2">
           <select id="mk-wali-select-${rowIndex}"
-            class="flex-1 border border-gray-200 rounded-xl px-3 py-2 text-sm bg-gray-50 text-gray-800 focus:border-[#1b2a4a] focus:ring-2 focus:ring-[#b8c4d8] outline-none transition">
+            class="flex-1 border border-gray-200 rounded-xl px-3 py-2 text-sm bg-gray-50 text-gray-800 focus:border-[#14532d] focus:ring-2 focus:ring-[#bed2c4] outline-none transition">
             <option value=""> Pilih Wali Kelas </option>
             ${guruOpts}
           </select>
           <button onclick="mkSimpanWali('${namaKelas}', ${rowIndex})"
-            class="px-3 py-2 rounded-xl bg-[#1b2a4a] hover:bg-[#152238] text-white text-xs font-bold transition active:scale-95 flex items-center gap-1.5 shrink-0">
+            class="px-3 py-2 rounded-xl bg-[#14532d] hover:bg-[#123c25] text-white text-xs font-bold transition active:scale-95 flex items-center gap-1.5 shrink-0">
             <i class="fas fa-save text-[10px]"></i> Simpan
           </button>
         </div>
@@ -197,8 +197,8 @@ function mkBukaDetail(namaKelas, rowIndex) {
           : `<div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5 max-h-48 overflow-y-auto pr-1">
               ${siswaDiKelas.map((s, idx) => `
                 <div class="flex items-center gap-2.5 px-3 py-2 rounded-xl border border-gray-100 hover:border-gray-200 bg-white hover:bg-gray-50 transition">
-                  <div class="w-6 h-6 rounded-lg bg-[#e8ecf4] flex items-center justify-center shrink-0">
-                    <span class="text-[#1b2a4a] text-[10px] font-black">${(s.nama||'').substring(0,1).toUpperCase()}</span>
+                  <div class="w-6 h-6 rounded-lg bg-[#e8f1e9] flex items-center justify-center shrink-0">
+                    <span class="text-[#434343] text-[10px] font-black">${(s.nama||'').substring(0,1).toUpperCase()}</span>
                   </div>
                   <div class="min-w-0 flex-1">
                     <p class="text-xs font-semibold text-gray-800 truncate">${s.nama||'-'}</p>
@@ -288,7 +288,7 @@ function mkHapusKelas(rowIndex, namaKelas) {
         icon: 'warning',
         showCancelButton: true,
         confirmButtonColor: '#ef4444',
-        cancelButtonColor: '#3d5478',
+        cancelButtonColor: '#496c54',
         confirmButtonText: 'Ya, Hapus',
         cancelButtonText: 'Batal'
     }).then(r => {
@@ -311,8 +311,8 @@ function mkOpenTambahKelasModal() {
     showModal(`
         <div class="bg-white rounded-2xl shadow-xl overflow-hidden">
             <div class="px-5 pt-5 pb-4 border-b border-gray-100 flex items-center gap-3">
-                <div class="w-9 h-9 rounded-lg bg-[#e8ecf4] flex items-center justify-center shrink-0">
-                    <i class="fas fa-plus text-[#1b2a4a] text-sm"></i>
+                <div class="w-9 h-9 rounded-lg bg-[#e8f1e9] flex items-center justify-center shrink-0">
+                    <i class="fas fa-plus text-[#434343] text-sm"></i>
                 </div>
                 <div>
                     <h3 class="font-bold text-gray-800 text-sm">Tambah Kelas Baru</h3>
@@ -324,7 +324,7 @@ function mkOpenTambahKelasModal() {
                     <label class="block text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-1.5">Nama Kelas</label>
                     <input type="text" id="inputNamaKelas" placeholder="Contoh: 1A, 2B, 3C …" autofocus
                         onkeydown="if(event.key==='Enter') mkTambahKelas()"
-                        class="w-full border border-gray-200 rounded-xl px-3.5 py-2.5 text-sm font-semibold text-gray-800 bg-gray-50 focus:border-[#1b2a4a] focus:ring-2 focus:ring-[#b8c4d8] focus:bg-white outline-none transition placeholder:font-normal placeholder:text-gray-400">
+                        class="w-full border border-gray-200 rounded-xl px-3.5 py-2.5 text-sm font-semibold text-gray-800 bg-gray-50 focus:border-[#14532d] focus:ring-2 focus:ring-[#bed2c4] focus:bg-white outline-none transition placeholder:font-normal placeholder:text-gray-400">
                 </div>
             </div>
             <div class="p-5 pt-0 flex gap-2">
@@ -333,7 +333,7 @@ function mkOpenTambahKelasModal() {
                     Batal
                 </button>
                 <button onclick="mkTambahKelas()" id="btnTambahKelas"
-                    class="flex-1 py-2.5 rounded-xl font-bold text-sm text-white flex items-center justify-center gap-2 transition-all active:scale-95 bg-[#1b2a4a] hover:bg-[#152238] shadow-sm">
+                    class="flex-1 py-2.5 rounded-xl font-bold text-sm text-white flex items-center justify-center gap-2 transition-all active:scale-95 bg-[#14532d] hover:bg-[#123c25] shadow-sm">
                     <i class="fas fa-plus text-xs"></i> Tambah Kelas
                 </button>
             </div>
@@ -420,12 +420,15 @@ function toggleJadwalRow(rowIndex, checked) {
   const tr = cb ? cb.closest('tr') : document.querySelector('.select-row-target[data-type="jadwal"][data-id="' + rowIndex + '"]');
   if (tr) {
     if (checked) {
-      tr.classList.add('bg-blue-50/60', 'selected-row', 'border-l-4', 'border-l-[#1b2a4a]');
-      tr.classList.remove('border-l-transparent');
+      tr.classList.add('bg-blue-50/60', 'selected-row');
     } else {
-      tr.classList.remove('bg-blue-50/60', 'selected-row', 'border-l-4', 'border-l-[#1b2a4a]');
-      tr.classList.add('border-l-transparent');
+      tr.classList.remove('bg-blue-50/60', 'selected-row');
     }
+  }
+  const card = document.querySelector('.jadwal-mobile-card[data-id="' + rowIndex + '"]');
+  if (card) {
+    card.classList.toggle('selected-row', checked);
+    card.setAttribute('aria-selected', String(checked));
   }
   const checkAllJadwal = document.getElementById('checkAllJadwal');
   if (checkAllJadwal) {
@@ -435,13 +438,10 @@ function toggleJadwalRow(rowIndex, checked) {
   updateBulkDeleteJadwalUI();
 }
 function toggleSelectAllJadwal(source) {
+  const checked = source.checked;
   document.querySelectorAll('.chk-jadwal').forEach(cb => {
-    cb.checked = source.checked;
-    const val = parseInt(cb.value);
-    if (source.checked) selectedJadwalRows.add(val);
-    else selectedJadwalRows.delete(val);
+    toggleJadwalRow(Number(cb.value), checked);
   });
-  updateBulkDeleteJadwalUI();
 }
 function updateBulkDeleteJadwalUI() {
   const btn = document.getElementById('btnBulkDeleteJadwal');
@@ -464,7 +464,7 @@ function bulkDeleteJadwal() {
     icon: 'warning',
     showCancelButton: true,
     confirmButtonColor: '#EF4444',
-    cancelButtonColor: '#3d5478',
+    cancelButtonColor: '#496c54',
     confirmButtonText: `Ya, Hapus ${rows.length} Data!`,
     cancelButtonText: 'Batal',
     reverseButtons: true
@@ -515,9 +515,9 @@ function loadJadwalData(kelasFilter) {
       data.forEach((item, idx) => {
         const isSelected = selectedJadwalRows.has(item.rowIndex);
         html += `
-          <tr class="hover:bg-gray-50 transition border-b border-gray-50 select-row-target ${isSelected ? 'bg-blue-50/60 selected-row border-l-4 border-l-[#1b2a4a]' : 'border-l-4 border-l-transparent'}" data-id="${item.rowIndex}" data-type="jadwal">
+          <tr class="hover:bg-gray-50 transition border-b border-gray-50 select-row-target ${isSelected ? 'bg-blue-50/60 selected-row' : ''}" tabindex="0" data-id="${item.rowIndex}" data-type="jadwal">
             <td class="p-1.5 md:p-3 text-center hidden md:table-cell">
-              <input type="checkbox" class="chk-jadwal w-3.5 h-3.5 rounded border-gray-300 cursor-pointer accent-[#1b2a4a]" value="${item.rowIndex}" ${isSelected ? 'checked' : ''}>
+              <input type="checkbox" hidden tabindex="-1" class="chk-jadwal w-3.5 h-3.5 rounded border-gray-300 cursor-pointer accent-[#14532d]" value="${item.rowIndex}" ${isSelected ? 'checked' : ''}>
             </td>
             <td class="p-1.5 md:p-3 text-center text-gray-500 text-[10px] md:text-sm">${idx + 1}</td>
             <td class="p-1.5 md:p-3"><span class="jadwal-hari-badge">${item.hari || '-'}</span></td>
@@ -525,7 +525,7 @@ function loadJadwalData(kelasFilter) {
             <td class="p-1.5 md:p-3 text-[10px] md:text-sm text-gray-600">${item.pengajar || '-'}</td>
             <td class="p-1.5 md:p-3 text-[10px] md:text-sm font-mono text-gray-500">${item.jam_mulai || '-'}</td>
             <td class="p-1.5 md:p-3 text-[10px] md:text-sm font-mono text-gray-500">${item.jam_selesai || '-'}</td>
-            <td class="p-1.5 md:p-3"><span class="px-2 py-1 bg-[#e8ecf4] text-[#152238] rounded text-xs font-bold">${item.kelas || '-'}</span></td>
+            <td class="p-1.5 md:p-3"><span class="px-2 py-1 bg-[#e8f1e9] text-[#313131] rounded text-xs font-bold">${item.kelas || '-'}</span></td>
             <td class="p-1.5 md:p-3 text-center">
               <div style="display:flex;align-items:center;justify-content:center;gap:6px">
                 <button onclick="openJadwalFormModal('edit', ${item.rowIndex})" class="jadwal-btn-edit text-[10px] md:text-xs" title="Edit Jadwal">
@@ -536,7 +536,7 @@ function loadJadwalData(kelasFilter) {
           </tr>
         `;
         mobileHtml += `
-          <article class="jadwal-mobile-card" data-id="${item.rowIndex}" data-type="jadwal">
+          <article class="jadwal-mobile-card select-row-target ${isSelected ? 'selected-row' : ''}" data-id="${item.rowIndex}" data-type="jadwal" tabindex="0" aria-selected="${isSelected}">
             <div class="jadwal-mobile-card__top">
               <div class="jadwal-mobile-card__title">
                 <span class="jadwal-mobile-card__number">${idx + 1}</span>
@@ -582,7 +582,7 @@ function bersihkanDuplikatJadwal() {
     icon: 'warning',
     showCancelButton: true,
     confirmButtonColor: '#EF4444',
-    cancelButtonColor: '#3d5478',
+    cancelButtonColor: '#496c54',
     confirmButtonText: 'Ya, Bersihkan!',
     cancelButtonText: 'Batal',
     reverseButtons: true
@@ -634,13 +634,13 @@ function openJadwalFormModal(mode, rowIndex) {
             ${(jadwalMapelList.length > 0 ? jadwalMapelList : [existing ? existing.mapel : ''].filter(Boolean))
               .map(m => `<option value="${m}" ${existing && existing.mapel === m ? 'selected' : ''}>${m}</option>`).join('')}
           </select>
-          <div id="jadwal-mapel-hint" style="font-size:11px;color:#5b7aaa;margin-top:3px;display:none"><i class="fas fa-circle-notch fa-spin" style="margin-right:4px"></i>Memuat daftar mapel...</div>
+          <div id="jadwal-mapel-hint" style="font-size:11px;color:#696969;margin-top:3px;display:none"><i class="fas fa-circle-notch fa-spin" style="margin-right:4px"></i>Memuat daftar mapel...</div>
         </div>
         <div class="jf-field" style="position:relative">
           <label class="jf-label">Pengajar <span class="jf-required">*</span></label>
           <input id="swal-jadwal-pengajar" class="jf-input" placeholder="Ketik atau pilih nama guru..." autocomplete="off" value="${existing ? existing.pengajar.replace(/"/g,'&quot;') : ''}">
-          <div id="guru-dropdown" style="display:none;position:absolute;left:0;right:0;top:100%;background:#fff;border:1px solid #d0d8e8;border-radius:8px;box-shadow:0 4px 16px rgba(0,0,0,0.12);max-height:180px;overflow-y:auto;z-index:99999;margin-top:2px"></div>
-          <div id="jadwal-pengajar-hint" style="font-size:11px;color:#5b7aaa;margin-top:3px;display:none"><i class="fas fa-circle-notch fa-spin" style="margin-right:4px"></i>Memuat daftar guru...</div>
+          <div id="guru-dropdown" style="display:none;position:absolute;left:0;right:0;top:100%;background:#fff;border:1px solid #d4e4d7;border-radius:8px;box-shadow:0 4px 16px rgba(0,0,0,0.12);max-height:180px;overflow-y:auto;z-index:99999;margin-top:2px"></div>
+          <div id="jadwal-pengajar-hint" style="font-size:11px;color:#696969;margin-top:3px;display:none"><i class="fas fa-circle-notch fa-spin" style="margin-right:4px"></i>Memuat daftar guru...</div>
         </div>
         <div class="jf-row">
           <div class="jf-field">
@@ -665,8 +665,8 @@ function openJadwalFormModal(mode, rowIndex) {
     showCancelButton: true,
     confirmButtonText: isEdit ? '<i class="fas fa-save" style="margin-right:6px"></i>Simpan' : '<i class="fas fa-plus" style="margin-right:6px"></i>Tambah',
     cancelButtonText: 'Batal',
-    confirmButtonColor: '#4F46E5',
-    cancelButtonColor: '#3d5478',
+    confirmButtonColor: '#46bb6b',
+    cancelButtonColor: '#496c54',
     reverseButtons: false,
     focusConfirm: false,
     customClass: { popup: 'jf-popup' },
@@ -710,13 +710,13 @@ function openJadwalFormModal(mode, rowIndex) {
           ? namaList.filter(n => n.toLowerCase().includes(q))
           : namaList;
         if (filtered.length === 0) {
-          dropdown.innerHTML = '<div style="padding:10px 14px;color:#8fa3c0;font-size:13px">Tidak ada guru ditemukan</div>';
+          dropdown.innerHTML = '<div style="padding:10px 14px;color:#aeaeae;font-size:13px">Tidak ada guru ditemukan</div>';
         } else {
           dropdown.innerHTML = filtered.map(n => {
             const highlighted = q
-              ? n.replace(new RegExp(`(${q.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')})`, 'gi'), '<strong style="color:#4f46e5">$1</strong>')
+              ? n.replace(new RegExp(`(${q.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')})`, 'gi'), '<strong style="color:#9c9c9c">$1</strong>')
               : n;
-            return `<div class="guru-dd-item" style="padding:9px 14px;cursor:pointer;font-size:13px;color:#1e2d4a;border-bottom:1px solid #eef0f6" data-nama="${n}">${highlighted}</div>`;
+            return `<div class="guru-dd-item" style="padding:9px 14px;cursor:pointer;font-size:13px;color:#3a3a3a;border-bottom:1px solid #f0f4f1" data-nama="${n}">${highlighted}</div>`;
           }).join('');
           dropdown.querySelectorAll('.guru-dd-item').forEach(item => {
             item.addEventListener('mousedown', (e) => {
@@ -724,7 +724,7 @@ function openJadwalFormModal(mode, rowIndex) {
               input.value = item.getAttribute('data-nama');
               dropdown.style.display = 'none';
             });
-            item.addEventListener('mouseover', () => { item.style.background = '#eef2ff'; });
+            item.addEventListener('mouseover', () => { item.style.background = '#f1fcf5'; });
             item.addEventListener('mouseout',  () => { item.style.background = ''; });
           });
         }
@@ -843,7 +843,7 @@ function deleteSingleJadwal(rowIndex) {
     icon: 'warning',
     showCancelButton: true,
     confirmButtonColor: '#EF4444',
-    cancelButtonColor: '#3d5478',
+    cancelButtonColor: '#496c54',
     confirmButtonText: 'Ya, Hapus!',
     cancelButtonText: 'Batal',
     reverseButtons: true
@@ -972,9 +972,9 @@ const formatted = jsonData.map(row => {
           title: 'Konflik Jadwal Ditemukan!',
           html: `<div style="text-align:left;font-size:13px;max-height:260px;overflow-y:auto;background:#fef2f2;border-radius:8px;padding:10px 14px;color:#b91c1c;line-height:1.7">
             ${importConflicts.map(c => `<div>&#9888; ${c}</div>`).join('')}
-          </div><p style="margin-top:10px;font-size:12px;color:#5b7aaa">Perbaiki data Excel lalu coba import ulang.</p>`,
+          </div><p style="margin-top:10px;font-size:12px;color:#696969">Perbaiki data Excel lalu coba import ulang.</p>`,
           icon: 'error',
-          confirmButtonColor: '#4F46E5'
+          confirmButtonColor: '#46bb6b'
         });
         return;
       }
@@ -1115,7 +1115,7 @@ function mmRenderList(mapelList) {
           </div>
           <div class="hidden items-center gap-1.5" id="mapel-edit-actions-${m.rowIndex}">
             <button onclick="mmSimpanEdit(${m.rowIndex})"
-              class="w-8 h-8 rounded-lg bg-[#1b2a4a] hover:bg-[#152238] text-white flex items-center justify-center transition" title= - impan">
+              class="w-8 h-8 rounded-lg bg-[#14532d] hover:bg-[#123c25] text-white flex items-center justify-center transition" title= - impan">
               <i class="fas fa-check text-xs"></i>
             </button>
             <button onclick="mmBatalEdit(${m.rowIndex})"
@@ -1170,7 +1170,7 @@ function mmHapusMapel(rowIndex, namaMapel) {
         icon: 'warning',
         showCancelButton: true,
         confirmButtonColor: '#ef4444',
-        cancelButtonColor: '#3d5478',
+        cancelButtonColor: '#496c54',
         confirmButtonText: 'Ya, Hapus',
         cancelButtonText: 'Batal'
     }).then(r => {

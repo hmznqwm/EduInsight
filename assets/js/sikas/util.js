@@ -12,13 +12,13 @@
 // ---------- API Helper (POST JSON ke api.php) ----------
 async function sikasApi(action, payload = {}) {
   try {
-    // Selalu sertakan token autentikasi di setiap request SIKAS
-    const token = localStorage.getItem('siakad_token') || '';
+    // Autentikasi dikirim otomatis lewat HttpOnly cookie (same-origin)
     const res = await fetch('api.php?action=' + encodeURIComponent(action) + '&_=' + Date.now(), {
       method: 'POST',
       cache: 'no-store',
+      credentials: 'same-origin',
       headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-cache' },
-      body: JSON.stringify({ ...payload, token })
+      body: JSON.stringify(payload)
     });
     return await res.json();
   } catch (err) {
@@ -101,8 +101,8 @@ function sikasToast(message) {
   let t = document.querySelector('.toast-notification');
   if (t) t.remove();
   t = document.createElement('div');
-  t.className = 'toast-notification toast fixed bottom-8 left-1/2 -translate-x-1/2 z-[60] flex items-center gap-3 px-6 py-3 bg-[#1b2a4a] text-white rounded-full shadow-2xl';
-  t.innerHTML = '<span class="fa-solid fa-circle-check text-[#5b7aaa]"></span><span class="text-sm font-medium">' + message + '</span>';
+  t.className = 'toast-notification toast fixed bottom-8 left-1/2 -translate-x-1/2 z-[60] flex items-center gap-3 px-6 py-3 bg-[#14532d] text-white rounded-full shadow-2xl';
+  t.innerHTML = '<span class="fa-solid fa-circle-check text-[#696969]"></span><span class="text-sm font-medium">' + message + '</span>';
   document.body.appendChild(t);
   setTimeout(function () { t.remove(); }, 3000);
 }

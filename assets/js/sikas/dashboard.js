@@ -11,6 +11,7 @@ function sikasShow(viewId, title) {
   });
   const target = document.getElementById(viewId);
   if (target) {
+    document.getElementById('dashboardStartup')?.remove();
     target.classList.add('active');
     target.style.display = 'block';
     target.classList.add('animate-fade-in');
@@ -43,7 +44,7 @@ async function sikasRenderDashboard() {
     if (el) el.textContent = '...';
   });
   const tbody = document.getElementById('sikas-dash-overdue-body');
-  if (tbody) tbody.innerHTML = '<tr><td colspan="5" class="py-6 text-center text-[#8fa3c0]"><i class="fas fa-circle-notch fa-spin mr-2 text-[#1b2a4a]"></i>Memuat data...</td></tr>';
+  if (tbody) tbody.innerHTML = '<tr><td colspan="5" class="py-6 text-center text-[#aeaeae]"><i class="fas fa-circle-notch fa-spin mr-2 text-[#434343]"></i>Memuat data...</td></tr>';
 
   sikasApi('getDashboardStats', { jenis: jenis }).then(function(stats) {
     if (!stats || stats.success === false) {
@@ -93,7 +94,7 @@ async function sikasRenderDashboard() {
         type: 'doughnut',
         data: {
           labels: ['Sudah Dibayar', 'Belum Lunas'],
-          datasets: [{ data: [lunas, belum], backgroundColor: ['#1b2a4a','#F59E0B'], borderColor: '#ffffff', borderWidth: 3, hoverOffset: 8 }]
+          datasets: [{ data: [lunas, belum], backgroundColor: ['#14532d','#F59E0B'], borderColor: '#ffffff', borderWidth: 3, hoverOffset: 8 }]
         },
         options: {
           responsive: true, maintainAspectRatio: false, cutout: '68%',
@@ -116,10 +117,10 @@ async function sikasRenderDashboard() {
             chart.ctx.save();
             chart.ctx.textAlign = 'center'; chart.ctx.textBaseline = 'middle';
             chart.ctx.font = '800 20px Inter, sans-serif';
-            chart.ctx.fillStyle = '#1b2a4a';
+            chart.ctx.fillStyle = '#14532d';
             chart.ctx.fillText(pct(lunas), w/2, h/2 - 4);
             chart.ctx.font = '500 10px Inter, sans-serif';
-            chart.ctx.fillStyle = '#9CA3AF';
+            chart.ctx.fillStyle = '#a0aba3';
             chart.ctx.fillText('Terkumpul', w/2, h/2 + 16);
             chart.ctx.restore();
           }
@@ -131,13 +132,13 @@ async function sikasRenderDashboard() {
     const overdue = stats.overdueStudents || [];
     if (tbody) {
       if (overdue.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="5" class="py-6 text-center text-[#8fa3c0]"><i class="fas fa-check-circle text-[#5b7aaa] mr-2"></i>Tidak ada tunggakan &gt; 7 hari</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="5" class="py-6 text-center text-[#aeaeae]"><i class="fas fa-check-circle text-[#696969] mr-2"></i>Tidak ada tunggakan &gt; 7 hari</td></tr>';
       } else {
         tbody.innerHTML = overdue.map(function(s) {
-          return `<tr class="border-b border-gray-50 hover:bg-[#f4f6fb] transition">
-            <td class="py-2 pr-2 font-medium text-[#1b2a4a] text-xs">${s.nama || '-'}</td>
-            <td class="py-2 pr-2 text-[#5b7aaa] text-xs">${s.kelas || '-'}</td>
-            <td class="py-2 pr-2 text-[#3d5478] text-xs">${s.jenis || '-'}</td>
+          return `<tr class="border-b border-gray-50 hover:bg-[#f5faf7] transition">
+            <td class="py-2 pr-2 font-medium text-[#434343] text-xs">${s.nama || '-'}</td>
+            <td class="py-2 pr-2 text-[#696969] text-xs">${s.kelas || '-'}</td>
+            <td class="py-2 pr-2 text-[#636363] text-xs">${s.jenis || '-'}</td>
             <td class="py-2 pr-2 text-right font-semibold text-amber-600 text-xs">${fmtRp(s.nominal)}</td>
             <td class="py-2 text-right text-xs"><span class="bg-rose-100 text-rose-600 px-2 py-0.5 rounded-full font-bold">${s.terlambat}h</span></td>
           </tr>`;
@@ -183,7 +184,7 @@ function sikasRenderTagihanSaya() {
   const stats = document.getElementById('sikas-tagihan-saya-stats');
   const mobile = document.getElementById('sikas-tagihan-saya-mobile-cards');
   if (!body || !stats) return;
-  body.innerHTML = '<tr><td colspan="5" class="p-8 text-center text-[#8fa3c0]"><i class="fas fa-circle-notch fa-spin mr-2 text-[#1b2a4a]"></i>Memuat tagihan...</td></tr>';
+  body.innerHTML = '<tr><td colspan="5" class="p-8 text-center text-[#aeaeae]"><i class="fas fa-circle-notch fa-spin mr-2 text-[#434343]"></i>Memuat tagihan...</td></tr>';
   if (mobile) mobile.innerHTML = '<div class="sikas-siswa-mobile-loading"><i class="fas fa-circle-notch fa-spin"></i><span>Memuat tagihan...</span></div>';
   const nisn = (typeof currentUser !== 'undefined' && currentUser) ? (currentUser.nisn || '') : '';
   sikasApi('getBills', { nisn: nisn }).then(function (bills) {
@@ -192,12 +193,23 @@ function sikasRenderTagihanSaya() {
     const lunas = list.filter(function (b) { return String(b.Status || '').toLowerCase() === 'lunas'; });
     const totalBelum = belum.reduce(function (s, b) { return s + (Number(b.Nominal) || 0); }, 0);
     const totalLunas = lunas.reduce(function (s, b) { return s + (Number(b.Nominal) || 0); }, 0);
-    stats.innerHTML =
-      '<span class="inline-flex items-center gap-2 bg-amber-50 border border-amber-200 rounded-full px-3.5 py-1.5 text-[11px]"><i class="fas fa-clock text-amber-600 text-[10px]"></i><b class="text-base text-amber-700 leading-none">' + belum.length + '</b><span class="font-bold text-amber-700 uppercase tracking-wider text-xs">Belum Lunas (' + sikasRupiah(totalBelum) + ')</span></span>' +
-      '<span class="inline-flex items-center gap-2 bg-emerald-50 border border-emerald-200 rounded-full px-3.5 py-1.5 text-[11px]"><i class="fas fa-check-circle text-emerald-600 text-[10px]"></i><b class="text-base text-emerald-700 leading-none">' + lunas.length + '</b><span class="font-bold text-emerald-700 uppercase tracking-wider text-xs">Lunas</span></span>' +
-      '<span class="inline-flex items-center gap-2 bg-[#e8ecf4] border border-[#d0d8e8] rounded-full px-3.5 py-1.5 text-[11px]"><i class="fas fa-wallet text-[#1b2a4a] text-[10px]"></i><b class="text-base text-[#152238] leading-none">' + sikasRupiah(totalBelum + totalLunas) + '</b><span class="font-bold text-[#0f1d35] uppercase tracking-wider text-xs">Total</span></span>';
+    stats.innerHTML = `
+      <div class="summary-metric" data-tone="pending">
+        <span class="summary-label"><i class="fas fa-clock" aria-hidden="true"></i><span>Belum Lunas</span></span>
+        <strong class="summary-value">${belum.length}</strong>
+        <span class="summary-note">${sikasRupiah(totalBelum)}</span>
+      </div>
+      <div class="summary-metric" data-tone="positive">
+        <span class="summary-label"><i class="fas fa-check" aria-hidden="true"></i><span>Lunas</span></span>
+        <strong class="summary-value">${lunas.length}</strong>
+      </div>
+      <div class="summary-metric">
+        <span class="summary-label"><i class="fas fa-list-ul" aria-hidden="true"></i><span>Total</span></span>
+        <strong class="summary-value">${sikasRupiah(totalBelum + totalLunas)}</strong>
+      </div>
+    `;
     if (list.length === 0) {
-      body.innerHTML = '<tr><td colspan="5" class="p-10 text-center text-[#8fa3c0]"><i class="fas fa-inbox text-lg mb-2 block text-[#1b2a4a]"></i>Tidak ada tagihan untuk Anda.</td></tr>';
+      body.innerHTML = '<tr><td colspan="5" class="p-10 text-center text-[#aeaeae]"><i class="fas fa-inbox text-lg mb-2 block text-[#434343]"></i>Tidak ada tagihan untuk Anda.</td></tr>';
       if (mobile) mobile.innerHTML = '<div class="sikas-siswa-mobile-empty"><i class="fas fa-inbox"></i><span>Tidak ada tagihan untuk Anda.</span></div>';
       return;
     }
@@ -206,10 +218,10 @@ function sikasRenderTagihanSaya() {
       const isLunas = String(b.Status || '').toLowerCase() === 'lunas';
       const overdue = !isLunas ? sikasDaysOverdue(b.JatuhTempo) : 0;
       const badge = isLunas
-        ? '<span class="inline-flex items-center gap-1 px-2.5 py-1 bg-[#e8ecf4] text-[#0f1d35] rounded-full text-xs font-bold border border-[#d0d8e8]"><i class="fas fa-check-circle text-xs text-[#1b2a4a]"></i>Lunas</span>'
+        ? '<span class="inline-flex items-center gap-1 px-2.5 py-1 bg-[#e8f1e9] text-[#272727] rounded-full text-xs font-bold border border-[#d4e4d7]"><i class="fas fa-check-circle text-xs text-[#434343]"></i>Lunas</span>'
         : '<span class="inline-flex items-center gap-1 px-2.5 py-1 bg-amber-50 text-amber-800 rounded-full text-xs font-bold border border-amber-200"><i class="fas fa-hourglass-half text-xs text-amber-600"></i>Belum Lunas</span>';
       const overdueBadge = overdue > 0 ? ' <span class="text-[9px] px-1.5 py-0.5 bg-red-50 text-red-650 rounded-full font-bold border border-red-100 inline-block align-middle ml-1">Telat ' + overdue + ' hari</span>' : '';
-      return '<tr class="hover:bg-[#f4f6fb]/50 transition-colors"><td class="p-4 text-sm font-semibold text-[#0f1d35]">' + esc(b.JenisTagihan) + overdueBadge + '</td><td class="p-4 text-sm text-[#3d5478]">' + esc(b.Bulan) + '</td><td class="p-4 text-sm text-[#3d5478]">' + esc(sikasDate(b.JatuhTempo)) + '</td><td class="p-4 text-sm text-right font-bold text-[#0f1d35]">' + sikasRupiah(Number(b.Nominal) || 0) + '</td><td class="p-4 text-center">' + badge + '</td></tr>';
+      return '<tr class="hover:bg-[#f5faf7]/50 transition-colors"><td class="p-4 text-sm font-semibold text-[#272727]">' + esc(b.JenisTagihan) + overdueBadge + '</td><td class="p-4 text-sm text-[#636363]">' + esc(b.Bulan) + '</td><td class="p-4 text-sm text-[#636363]">' + esc(sikasDate(b.JatuhTempo)) + '</td><td class="p-4 text-sm text-right font-bold text-[#272727]">' + sikasRupiah(Number(b.Nominal) || 0) + '</td><td class="p-4 text-center">' + badge + '</td></tr>';
     }).join('');
     if (mobile) mobile.innerHTML = list.map(function (b) {
       const isLunas = String(b.Status || '').toLowerCase() === 'lunas';

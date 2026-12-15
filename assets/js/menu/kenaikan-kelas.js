@@ -9,7 +9,7 @@ function loadKenaikanKelas() {
     const selAsal = document.getElementById('promoKelasAsal');
     const selTujuan = document.getElementById('promoKelasTujuan');
     selAsal.innerHTML = '<option value="">-- Pilih Kelas --</option>';
-    selTujuan.innerHTML = '<option value="">-- Pilih Tujuan --</option><option value="LULUS" class="font-bold text-[#1b2a4a]">LULUS (Alumni)</option>';
+    selTujuan.innerHTML = '<option value="">-- Pilih Tujuan --</option><option value="LULUS" class="font-bold text-[#434343]">LULUS (Alumni)</option>';
     if (existingClasses && existingClasses.length > 0) {
         existingClasses.sort();
         existingClasses.forEach(c => {
@@ -90,15 +90,15 @@ function renderTablePromosi(siswaList, namaKelasTujuan) {
         const tr = document.createElement('tr');
         tr.className = "hover:bg-gray-50 transition border-b border-gray-50";
         const labelNaik = namaKelasTujuan === 'LULUS' ? 'Lulus' : 'Naik Kelas';
-        const classNaik = namaKelasTujuan === 'LULUS' ? 'text-[#1b2a4a]' : 'text-[#1b2a4a]';
+        const classNaik = namaKelasTujuan === 'LULUS' ? 'text-[#434343]' : 'text-[#434343]';
         tr.innerHTML = `
             <td class="p-3 text-center text-gray-500">${i + 1}</td>
             <td class="p-3 font-medium text-gray-800">${s.nama}</td>
             <td class="p-3 text-gray-500 text-xs">${s.nisn}</td>
             <td class="p-3 text-center">
                 <div class="flex items-center justify-center gap-4 promo-row" data-nisn="${s.nisn}" data-nama="${s.nama}">
-                    <label class="cursor-pointer flex items-center gap-2 p-2 rounded-lg border border-transparent hover:bg-[#e8ecf4] transition">
-                        <input type="radio" name="status_${s.nisn}" value="NAIK" checked class="w-4 h-4 text-[#1b2a4a] focus:ring-[#5b7aaa]">
+                    <label class="cursor-pointer flex items-center gap-2 p-2 rounded-lg border border-transparent hover:bg-[#e8f1e9] transition">
+                        <input type="radio" name="status_${s.nisn}" value="NAIK" checked class="w-4 h-4 text-[#434343] focus:ring-[#4a7456]">
                         <span class="text-xs font-bold ${classNaik}">${labelNaik}</span>
    </label>
                     <label class="cursor-pointer flex items-center gap-2 p-2 rounded-lg border border-transparent hover:bg-red-50 transition">
@@ -143,7 +143,7 @@ function executePromotion() {
         `,
         icon: 'warning',
         showCancelButton: true,
-        confirmButtonColor: '#2563eb',
+        confirmButtonColor: '#176b3a',
         confirmButtonText: 'Ya, Proses!'
     }).then((result) => {
         if (result.isConfirmed) {
@@ -162,7 +162,7 @@ function executePromotion() {
                     // Tampilkan daftar siswa yang masih menunggak
                     let htmlDetail = `
                       <div style="text-align:left">
-                        <p style="font-size:13px;color:#6b7280;margin:0 0 10px">${res.message || 'Terdapat siswa yang masih memiliki tunggakan.'}</p>
+                        <p style="font-size:13px;color:#797979;margin:0 0 10px">${res.message || 'Terdapat siswa yang masih memiliki tunggakan.'}</p>
                         ${(res.skipped && res.skipped.length > 0) ? `
                         <div style="border-radius:10px;overflow:hidden;border:1px solid #fecaca;margin-bottom:10px">
                           <div style="background:#fef2f2;padding:7px 12px;border-bottom:1px solid #fecaca">
@@ -172,8 +172,8 @@ function executePromotion() {
                             ${res.skipped.map(s => `
                             <div style="display:flex;align-items:center;justify-content:space-between;padding:9px 12px;border-bottom:1px solid #fee2e2;gap:8px">
                               <div style="min-width:0;flex:1">
-                                <div style="font-size:13px;font-weight:700;color:#111827;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${s.nama}</div>
-                                <div style="font-size:11px;color:#9ca3af;font-family:monospace;margin-top:2px">${s.nisn}</div>
+                                <div style="font-size:13px;font-weight:700;color:#1e1e1e;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${s.nama}</div>
+                                <div style="font-size:11px;color:#a8a8a8;font-family:monospace;margin-top:2px">${s.nisn}</div>
                               </div>
                               <span style="flex-shrink:0;background:#fee2e2;color:#b91c1c;font-size:11px;font-weight:800;padding:3px 8px;border-radius:6px;white-space:nowrap">${s.jumlah_tunggakan} tagihan</span>
                             </div>`).join('')}
@@ -276,7 +276,7 @@ function processKenaikanKelas() {
         text: `Anda akan memproses ${mapping.length} aturan kenaikan kelas. Data siswa akan berubah permanen!`,
         icon: 'warning',
         showCancelButton: true,
-        confirmButtonColor: '#4F46E5',
+        confirmButtonColor: '#46bb6b',
         cancelButtonColor: '#d33',
         confirmButtonText: 'Ya, Proses Sekarang!'
     }).then((result) => {
@@ -294,7 +294,7 @@ function processKenaikanKelas() {
                     // Ada yang berhasil + ada yang dilewati karena tunggakan
                     let htmlDetail = `
                         <div style="text-align:left">
-                          <div style="display:flex;align-items:center;gap:8px;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:8px;padding:9px 12px;margin-bottom:10px;font-size:13px;color:#166534">
+                          <div style="display:flex;align-items:center;gap:8px;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:8px;padding:9px 12px;margin-bottom:10px;font-size:13px;color:#515151">
                             <span style="font-size:15px">&#10003;</span>
                             <span><strong>${res.movedCount}</strong> siswa berhasil diproses.</span>
                           </div>
@@ -310,8 +310,8 @@ function processKenaikanKelas() {
                               ${res.skipped.map(s => `
                               <div style="display:flex;align-items:center;justify-content:space-between;padding:9px 12px;border-bottom:1px solid #fef9c3;gap:8px">
                                 <div style="min-width:0;flex:1">
-                                  <div style="font-size:13px;font-weight:700;color:#111827;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${s.nama}</div>
-                                  <div style="font-size:11px;color:#9ca3af;margin-top:2px">${s.kelas}</div>
+                                  <div style="font-size:13px;font-weight:700;color:#1e1e1e;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${s.nama}</div>
+                                  <div style="font-size:11px;color:#a8a8a8;margin-top:2px">${s.kelas}</div>
                                 </div>
                                 <span style="flex-shrink:0;background:#fee2e2;color:#b91c1c;font-size:11px;font-weight:800;padding:3px 8px;border-radius:6px;white-space:nowrap">${s.jumlah_tunggakan} tagihan</span>
                               </div>`).join('')}
@@ -348,7 +348,7 @@ function processTutupTahun() {
         html: `Anda akan mengarsipkan data ke file <b>"${namaArsip}"</b> dan <span style="color:red; font-weight:bold;">MENGHAPUS SEMUA DATA ABSENSI</span> di aplikasi ini.<br><br>Tindakan ini tidak dapat dibatalkan!`,
         icon: 'warning',
         showCancelButton: true,
-        confirmButtonColor: '#2563eb', 
+        confirmButtonColor: '#176b3a',
         cancelButtonColor: '#d33',
         confirmButtonText: 'Ya, Saya Paham & Lanjutkan'
     }).then((result) => {
@@ -380,7 +380,7 @@ function handleArchiveAndReset() {
             input: 'text', 
             showCancelButton: true,
             confirmButtonColor: '#d33',
-            cancelButtonColor: '#3085d6',
+            cancelButtonColor: '#439f60',
             confirmButtonText: 'Ya, Tutup & Reset!',
             cancelButtonText: 'Batal'
         }).then((result) => {

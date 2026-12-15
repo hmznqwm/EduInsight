@@ -7,8 +7,8 @@
 
 function initDashboard() {
     // Safety guard: must have a valid currentUser with role before rendering dashboard
-    const VALID_ROLES = ['admin', 'guru', 'walikelas', 'kepsek', 'wakel', 'pencatat', 'bendahara', 'siswa', 'alumni'];
-    if (!currentUser || !currentUser.role || !VALID_ROLES.includes(currentUser.role) || !currentUser.token) {
+    const VALID_ROLES = ['admin', 'guru', 'walikelas', 'kepsek', 'wakel', 'sekretaris', 'inventaris', 'pencatat', 'bendahara', 'siswa', 'alumni'];
+    if (!currentUser || !currentUser.role || !VALID_ROLES.includes(currentUser.role)) {
         // Jangan panggil doLogout() langsung agar tidak crash di mobile
         try {
             var dc = document.getElementById('dashboardContainer');
@@ -25,8 +25,10 @@ function initDashboard() {
         admin: 'ADMIN',
         guru: 'GURU PENGAJAR',
         walikelas: 'WALI KELAS',
-        kepsek: 'KEPALA MADRASAH',
-        wakel: 'WAKIL KEPALA MADRASAH',
+        kepsek: 'KEPALA SEKOLAH',
+        wakel: 'WAKIL KEPALA SEKOLAH',
+        sekretaris: 'SEKRETARIS',
+        inventaris: 'INVENTARIS & PRESTASI',
         pencatat: 'PENCATAT BARANG & PRESTASI',
         bendahara: 'BENDAHARA',
         siswa: 'SISWA',
@@ -35,7 +37,7 @@ function initDashboard() {
     let displayRole = roleLabelMap[currentUser.role] || currentUser.role.toUpperCase();
     document.getElementById('navUserRole').textContent = displayRole;
     const rolesWithProfil = ['guru', 'walikelas', 'kepsek', 'wakel'];
-    if (rolesWithProfil.includes(currentUser.role) && currentUser.token) {
+    if (rolesWithProfil.includes(currentUser.role)) {
         siakadRun
             .withSuccessHandler(function(info) {
                 if (!info || !info.success) return;
@@ -52,7 +54,7 @@ function initDashboard() {
                 if (subtitle) {
                     jabatanEl.innerHTML =
                         `<span>${displayRole}</span>` +
-                        `<span class="block text-[9px] font-normal text-[#8fa3c0] dark:text-gray-500 mt-0.5 leading-tight truncate" title="${(info.jabatan||'')} ${info.mapel ? '· '+info.mapel : ''}">${subtitle}</span>`;
+                        `<span class="block text-[9px] font-normal text-[#aeaeae] dark:text-gray-500 mt-0.5 leading-tight truncate" title="${(info.jabatan||'')} ${info.mapel ? '· '+info.mapel : ''}">${subtitle}</span>`;
                 }
             })
             .withFailureHandler(function() { })
@@ -96,71 +98,133 @@ function initDashboard() {
         menuHTML += createGroupLabel('Laporan');
         menuHTML += createItem('Rekap Bulanan', 'fa-calendar-days', 'loadMenuRekapBulanan()');
         menuHTML += createItem('Kenaikan Kelas', 'fa-arrow-up', 'loadKenaikanKelas()');
+        menuHTML += createGroupLabel('Statistika');
+        menuHTML += createItem('Tren Kehadiran', 'fa-chart-line', "loadAdminStatistika('tren')");
+        menuHTML += createItem('Perbandingan Kelas', 'fa-chart-column', "loadAdminStatistika('kelas')");
+        menuHTML += createItem('Ketuntasan Mapel', 'fa-chart-bar', "loadAdminStatistika('mapel')");
+        menuHTML += createItem('Segmen Risiko', 'fa-chart-pie', "loadAdminStatistika('risiko')");
         menuHTML += createGroupLabel('Pembayaran SPP');
         menuHTML += createItem('Manajemen Tagihan', 'fa-file-invoice-dollar', 'sikasLoadTagihan()');
         menuHTML += createItem('Kasir Pembayaran', 'fa-cash-register', 'sikasLoadKasir()');
         menuHTML += createItem('Riwayat & Cetak Resi', 'fa-receipt', 'sikasLoadRiwayat()');
         menuHTML += createItem('Tagihan', 'fa-tags', 'sikasLoadPengaturan()');
         menuHTML += createItem('Tabungan Siswa', 'fa-piggy-bank', 'tabunganLoad()');
+        menuHTML += createGroupLabel('Komunikasi');
+        menuHTML += createItem('Notifikasi', 'fa-bell', 'loadNotifikasi()', false, 'badge-notifikasi');
+        menuHTML += createItem('Kirim Pesan', 'fa-paper-plane', 'loadKirimPesan()');
+        menuHTML += createItem('E-Journal', 'fa-book-open', 'loadEjournal()');
+        menuHTML += createGroupLabel('Sistem');
+        menuHTML += createItem('Pengaturan', 'fa-sliders', 'loadPengaturanAbsensi()');
     } 
-    else if (currentUser.role === 'guru') {
+    else if (currentUser.role === 'guru' || currentUser.role === 'walikelas') {
         menuHTML += createItem('Dashboard', 'fa-home', 'loadGuruDashboard()', true);
+        menuHTML += createItem('Notifikasi', 'fa-bell', 'loadNotifikasi()', false, 'badge-notifikasi');
+        if (currentUser.kelasWali) {
+            menuHTML += createGroupLabel('Kelas Saya');
+            menuHTML += createItem('Data Siswa', 'fa-user-graduate', 'loadDataSiswa()');
+        }
         menuHTML += createItem('Daftar Hadir', 'fa-clipboard-check', 'loadDaftarHadirGuru()');
         menuHTML += createItem('Rekap Bulanan', 'fa-calendar-days', 'loadMenuRekapBulanan()');
         menuHTML += createItem('Nilai Siswa', 'fa-star-half-stroke', "showView('view-nilai-siswa'); setActiveMenu('Nilai Siswa'); loadDataNilai()");
         menuHTML += createItem('Izin Siswa', 'fa-hand-paper', "showView('view-perizinan-siswa-guru'); setActiveMenu('Izin Siswa'); loadPerizinanSiswaUntukGuru()", false, 'badge-izin-siswa');
         menuHTML += createItem('Jadwal Mengajar', 'fa-calendar-days', 'loadJadwalMengajar()');
         menuHTML += createItem('Profil Saya', 'fa-user', 'loadProfilSaya()');
+        menuHTML += createItem('Kartu Absensi', 'fa-id-card', 'loadKartuAbsensi()');
+        if (currentUser.kelasWali) {
+            menuHTML += createGroupLabel('Statistika');
+            menuHTML += createItem('Tren Kehadiran', 'fa-chart-line', "loadAdminStatistika('tren')");
+            menuHTML += createItem('Ketuntasan Mapel', 'fa-chart-bar', "loadAdminStatistika('mapel')");
+            menuHTML += createItem('Segmen Risiko', 'fa-chart-pie', "loadAdminStatistika('risiko')");
+        }
     }
     else if (currentUser.role === 'wakel') {
         menuHTML += createItem('Dashboard', 'fa-home', 'loadAdminDashboard()', true);
+        menuHTML += createItem('Notifikasi', 'fa-bell', 'loadNotifikasi()', false, 'badge-notifikasi');
         menuHTML += createGroupLabel('Laporan');
         menuHTML += createItem('Rekap Bulanan', 'fa-calendar-days', 'loadMenuRekapBulanan()');
-    }
-    else if (currentUser.role === 'walikelas') {
-        // Wali kelas tetap seorang guru: dapat menu guru biasa + menu tambahan "Kelas Saya"
-        menuHTML += createItem('Dashboard', 'fa-home', 'loadGuruDashboard()', true);
-        menuHTML += createGroupLabel('Kelas Saya');
-        menuHTML += createItem('Data Siswa', 'fa-user-graduate', 'loadDataSiswa()');
-        menuHTML += createItem('Daftar Hadir', 'fa-clipboard-check', 'loadDaftarHadirGuru()');
-        menuHTML += createGroupLabel('Laporan');
-        menuHTML += createItem('Rekap Bulanan', 'fa-calendar-days', 'loadMenuRekapBulanan()');
-        menuHTML += createItem('Nilai Siswa', 'fa-star-half-stroke', "showView('view-nilai-siswa'); setActiveMenu('Nilai Siswa'); loadDataNilai()");
-        menuHTML += createGroupLabel('Perizinan');
-        menuHTML += createItem('Izin Siswa', 'fa-hand-paper', "showView('view-perizinan-siswa-guru'); setActiveMenu('Izin Siswa'); loadPerizinanSiswaUntukGuru()", false, 'badge-izin-siswa');
-        menuHTML += createGroupLabel('Guru');
-        menuHTML += createItem('Jadwal Mengajar', 'fa-calendar-days', 'loadJadwalMengajar()');
-        menuHTML += createItem('Profil Saya', 'fa-user', 'loadProfilSaya()');
     }
     else if (currentUser.role === 'kepsek') {
         menuHTML += createItem('Dashboard', 'fa-home', 'loadAdminDashboard()', true);
         menuHTML += createGroupLabel('Data');
         menuHTML += createItem('Data Siswa', 'fa-user-graduate', 'loadDataSiswa()');
+        menuHTML += createItem('Pendaftaran Siswa', 'fa-user-plus', 'loadPendaftaranSiswa()');
+        menuHTML += createItem('Data Alumni', 'fa-user-graduate', 'loadDataAlumni()');
         menuHTML += createItem('Data Guru', 'fa-chalkboard-user', 'loadDataProfilGuru()');
+        menuHTML += createItem('Manajemen Kelas', 'fa-table-cells', 'loadManajemenKelas()');
+        menuHTML += createItem('Jadwal Pelajaran', 'fa-calendar-days', 'loadJadwalPelajaran()');
         menuHTML += createItem('Data Prestasi', 'fa-trophy', 'loadDataPrestasi()');
         menuHTML += createItem('Data Inventaris', 'fa-boxes-stacked', 'loadDataInventaris()');
-        menuHTML += createGroupLabel('Kehadiran');
+        menuHTML += createItem('Nilai Siswa', 'fa-star-half-stroke', "showView('view-nilai-siswa'); setActiveMenu('Nilai Siswa'); loadDataNilai()");
+        menuHTML += createGroupLabel('Absensi');
+        menuHTML += createItem('Kelola Absen', 'fa-calendar-times', 'loadKelolaAbsen()');
         menuHTML += createItem('Daftar Hadir', 'fa-clipboard-check', 'loadDaftarHadirGuru()');
-        menuHTML += createItem('Monitoring', 'fa-eye', 'loadMonitoringAbsensi()');
+        menuHTML += createItem('Perizinan Guru', 'fa-file-pen', 'loadPerizinanGuru()', false, 'badge-perizinan-guru');
+        menuHTML += createItem('Izin Siswa', 'fa-hand-paper', "showView('view-perizinan-siswa-guru'); setActiveMenu('Izin Siswa'); loadPerizinanSiswaUntukGuru()", false, 'badge-izin-siswa');
         menuHTML += createGroupLabel('Laporan');
         menuHTML += createItem('Rekap Bulanan', 'fa-calendar-days', 'loadMenuRekapBulanan()');
         menuHTML += createItem('Kenaikan Kelas', 'fa-arrow-up', 'loadKenaikanKelas()');
-        menuHTML += createItem('Nilai Siswa', 'fa-star-half-stroke', "showView('view-nilai-siswa'); setActiveMenu('Nilai Siswa'); loadDataNilai()");
+        menuHTML += createGroupLabel('Statistika');
+        menuHTML += createItem('Tren Kehadiran', 'fa-chart-line', "loadAdminStatistika('tren')");
+        menuHTML += createItem('Perbandingan Kelas', 'fa-chart-column', "loadAdminStatistika('kelas')");
+        menuHTML += createItem('Ketuntasan Mapel', 'fa-chart-bar', "loadAdminStatistika('mapel')");
+        menuHTML += createItem('Segmen Risiko', 'fa-chart-pie', "loadAdminStatistika('risiko')");
+        menuHTML += createGroupLabel('Pembayaran SPP');
+        menuHTML += createItem('Manajemen Tagihan', 'fa-file-invoice-dollar', 'sikasLoadTagihan()');
+        menuHTML += createItem('Riwayat & Cetak Resi', 'fa-receipt', 'sikasLoadRiwayat()');
+        menuHTML += createItem('Tagihan', 'fa-tags', 'sikasLoadPengaturan()');
+        menuHTML += createItem('Tabungan Siswa', 'fa-piggy-bank', 'tabunganLoad()');
+        menuHTML += createGroupLabel('Komunikasi');
+        menuHTML += createItem('Notifikasi', 'fa-bell', 'loadNotifikasi()', false, 'badge-notifikasi');
+        menuHTML += createItem('Kirim Pesan', 'fa-paper-plane', 'loadKirimPesan()');
+        menuHTML += createItem('E-Journal', 'fa-book-open', 'loadEjournal()');
+        menuHTML += createGroupLabel('Sistem');
+        menuHTML += createItem('Pengaturan', 'fa-sliders', 'loadPengaturanAbsensi()');
     }
-    else if (currentUser.role === 'pencatat') {
-        menuHTML += createItem('Data Prestasi', 'fa-trophy', 'loadDataPrestasi()', true);
-        menuHTML += createItem('Data Inventaris', 'fa-boxes-stacked', 'loadDataInventaris()');
+    else if (currentUser.role === 'sekretaris') {
+        menuHTML += createItem('Dashboard', 'fa-home', 'loadAdminDashboard()', true);
+        menuHTML += createGroupLabel('Data');
+        menuHTML += createItem('Data Siswa', 'fa-user-graduate', 'loadDataSiswa()');
+        menuHTML += createItem('Pendaftaran Siswa', 'fa-user-plus', 'loadPendaftaranSiswa()');
+        menuHTML += createItem('Data Alumni', 'fa-user-graduate', 'loadDataAlumni()');
+        menuHTML += createItem('Data Guru', 'fa-chalkboard-user', 'loadDataProfilGuru()');
+        menuHTML += createItem('Manajemen Kelas', 'fa-table-cells', 'loadManajemenKelas()');
+        menuHTML += createItem('Jadwal Pelajaran', 'fa-calendar-days', 'loadJadwalPelajaran()');
+        menuHTML += createGroupLabel('Absensi');
+        menuHTML += createItem('Kelola Absen', 'fa-calendar-times', 'loadKelolaAbsen()');
+        menuHTML += createItem('Daftar Hadir', 'fa-clipboard-check', 'loadDaftarHadirGuru()');
+        menuHTML += createItem('Perizinan Guru', 'fa-file-pen', 'loadPerizinanGuru()', false, 'badge-perizinan-guru');
+        menuHTML += createItem('Izin Siswa', 'fa-hand-paper', "showView('view-perizinan-siswa-guru'); setActiveMenu('Izin Siswa'); loadPerizinanSiswaUntukGuru()", false, 'badge-izin-siswa');
+        menuHTML += createGroupLabel('Laporan');
+        menuHTML += createItem('Rekap Bulanan', 'fa-calendar-days', 'loadMenuRekapBulanan()');
+        menuHTML += createGroupLabel('Statistika');
+        menuHTML += createItem('Tren Kehadiran', 'fa-chart-line', "loadAdminStatistika('tren')");
+        menuHTML += createItem('Perbandingan Kelas', 'fa-chart-column', "loadAdminStatistika('kelas')");
+        menuHTML += createItem('Ketuntasan Mapel', 'fa-chart-bar', "loadAdminStatistika('mapel')");
+        menuHTML += createItem('Segmen Risiko', 'fa-chart-pie', "loadAdminStatistika('risiko')");
+        menuHTML += createGroupLabel('Komunikasi');
+        menuHTML += createItem('Notifikasi', 'fa-bell', 'loadNotifikasi()', false, 'badge-notifikasi');
+        menuHTML += createItem('Kirim Pesan', 'fa-paper-plane', 'loadKirimPesan()');
+        menuHTML += createItem('E-Journal', 'fa-book-open', 'loadEjournal()');
+    }
+    else if (currentUser.role === 'inventaris' || currentUser.role === 'pencatat') {
+        menuHTML += createItem('Data Inventaris', 'fa-boxes-stacked', 'loadDataInventaris()', true);
+        menuHTML += createItem('Data Prestasi', 'fa-trophy', 'loadDataPrestasi()');
+        menuHTML += createItem('Notifikasi', 'fa-bell', 'loadNotifikasi()', false, 'badge-notifikasi');
     }
     else if (currentUser.role === 'bendahara') {
         menuHTML += createItem('Dashboard', 'fa-home', 'sikasDashboard()', true);
+        menuHTML += createItem('Notifikasi', 'fa-bell', 'loadNotifikasi()', false, 'badge-notifikasi');
         menuHTML += createItem('Manajemen Tagihan', 'fa-file-invoice-dollar', 'sikasLoadTagihan()');
         menuHTML += createItem('Kasir Pembayaran', 'fa-cash-register', 'sikasLoadKasir()');
         menuHTML += createItem('Riwayat & Cetak Resi', 'fa-receipt', 'sikasLoadRiwayat()');
         menuHTML += createItem('Tagihan', 'fa-tags', 'sikasLoadPengaturan()');
         menuHTML += createItem('Tabungan Siswa', 'fa-piggy-bank', 'tabunganLoad()');
+        menuHTML += createItem('Kartu Absensi', 'fa-id-card', 'loadKartuAbsensi()');
     }
     else if (currentUser.role === 'siswa') {
         menuHTML += createItem('Dashboard', 'fa-home', 'loadSiswaDashboard()', true);
+        menuHTML += createItem('Notifikasi', 'fa-bell', 'loadNotifikasi()', false, 'badge-notifikasi');
+        menuHTML += createItem('Profil Saya', 'fa-user', 'loadProfilSaya()');
         menuHTML += createItem('Kartu Saya', 'fa-id-card', 'loadQRCodeSiswa()');
         menuHTML += createItem('Jadwal Saya', 'fa-calendar-days', "loadJadwalSiswa()");
         menuHTML += createItem('Nilai Saya', 'fa-star-half-stroke', "showView('view-nilai-siswa'); setActiveMenu('Nilai Saya'); loadDataNilai()");
@@ -172,6 +236,8 @@ function initDashboard() {
     }
     else if (currentUser.role === 'alumni') {
         menuHTML += createItem('Dashboard', 'fa-home', 'loadSiswaDashboard()', true);
+        menuHTML += createItem('Notifikasi', 'fa-bell', 'loadNotifikasi()', false, 'badge-notifikasi');
+        menuHTML += createItem('Profil Saya', 'fa-user', 'loadProfilSaya()');
         menuHTML += createItem('Kartu Saya', 'fa-id-card', 'loadQRCodeSiswa()');
         menuHTML += createItem('Nilai Saya', 'fa-star-half-stroke', "showView('view-nilai-siswa'); setActiveMenu('Nilai Saya'); loadDataNilai()");
     }
@@ -215,6 +281,9 @@ function initDashboard() {
     }
     if (typeof startNotifBadgePolling === 'function') {
         setTimeout(startNotifBadgePolling, 800);
+    }
+    if (typeof startNotifikasiPolling === 'function') {
+        setTimeout(startNotifikasiPolling, 900);
     }
 }
     function loadKelasSuggestions() {
@@ -286,7 +355,7 @@ function populateAllClassDropdowns() {
             return;
         }
         dropdown.innerHTML = items.map(kelas => `
-            <div onclick="selectKelas('${kelas}')" class="px-4 py-2 hover:bg-[#e8ecf4] cursor-pointer text-sm text-gray-700 transition-colors border-b border-gray-50 last:border-none">
+            <div onclick="selectKelas('${kelas}')" class="px-4 py-2 hover:bg-[#e8f1e9] cursor-pointer text-sm text-gray-700 transition-colors border-b border-gray-50 last:border-none">
                 ${kelas}
             </div>
         `).join('');
@@ -353,9 +422,12 @@ function refreshData(type) {
     }
 //  Grafik kehadiran siswa per periode (sinkron Rekapitulasi Bulanan)
     function stopAndBack(redirect = true) {
-        stopPolling();
+        if (typeof stopPolling === 'function') stopPolling();
         stopDashLive();
-        if (cameraPopup && !cameraPopup.closed) { cameraPopup.close(); cameraPopup = null; }
+        if (typeof cameraPopup !== 'undefined' && cameraPopup && !cameraPopup.closed) {
+            cameraPopup.close();
+            cameraPopup = null;
+        }
         if (html5QrCode) { try { html5QrCode.stop().catch(() => {}); } catch(e) {} html5QrCode = null; }
         isScanning = false;
         if (redirect && currentUser) returnToDashboard();
@@ -369,7 +441,7 @@ function refreshData(type) {
     function showLoading() { /* loading overlay dinonaktifkan sesuai permintaan */ }
     function hideLoading() { document.getElementById('loadingOverlay').classList.add('hidden'); }
     function showAlert(type, message) {
-        const bg = type === 'success' ? 'bg-[#1b2a4a]' : 'bg-red-600';
+        const bg = type === 'success' ? 'bg-[#14532d]' : 'bg-red-600';
         const div = document.createElement('div');
         div.className = `fixed top-6 right-6 ${bg} text-white px-6 py-4 rounded-xl shadow-2xl z-[80] flex items-center font-medium animate-fade-in transform translate-y-2`;
         div.innerHTML = `<i class="fas fa-${type === 'success' ? 'check-circle' : 'exclamation-circle'} mr-3 text-base"></i> ${message}`;
@@ -392,11 +464,7 @@ function refreshData(type) {
         }
     }
     async function downloadTemplate(type) {
-        await ensureLib('xlsx');
-        if (typeof XLSX === 'undefined') {
-            showAlert('error', 'Library Excel (SheetJS) belum termuat. Coba refresh halaman.');
-            return;
-        }
+        if (!(await prepareSpreadsheetExport())) return;
         // Kolom HARUS sesuai persis dengan yang dibaca handler import di script.js
         const templateMap = {
             'siswa': {
@@ -409,13 +477,13 @@ function refreshData(type) {
                 widths: [22, 15, 14, 14, 10, 18, 18, 16, 24, 8, 25]
             },
             'guru': {
-                sheetName: 'Template Guru',
-                headers: ['Nama', 'NIP', 'Username', 'Password', 'Role', 'Kelas'],
+                sheetName: 'Template Akun Staf',
+                headers: ['Username', 'Password', 'Role'],
                 contoh: [
-                    ['Sari Dewi, S.Pd', '198501012010012001', 'saridewi', 'password123', 'guru', 'X-A'],
-                    ['Budi Hartono, M.Pd', '197803152005011002', 'budihartono', 'password456', 'wakel', 'X-B'],
+                    ['bendahara_baru', '', 'bendahara'],
+                    ['inventaris_baru', '', 'pencatat']
                 ],
-                widths: [22, 20, 16, 16, 8, 8]
+                widths: [24, 24, 16]
             },
             'guruprofil': {
                 sheetName: 'Template Profil Guru',
@@ -480,12 +548,9 @@ function refreshData(type) {
                 ],
                 'guru': [
                     ['Kolom', 'Keterangan', 'Contoh'],
-                    ['Nama', 'Nama lengkap guru (wajib)', 'Sari Dewi, S.Pd'],
-                    ['NIP', 'Nomor Induk Pegawai (boleh kosong)', '198501012010012001'],
-                    ['Username', 'Username login (wajib, unik)', 'saridewi'],
-                    ['Password', 'Password awal login (wajib)', 'password123'],
-                    ['Role', 'Peran: guru atau wakel (wajib)', 'guru'],
-                    ['Kelas', 'Kelas wali (opsional, khusus wakel)', 'X-A'],
+                    ['Username', 'Username login (wajib, unik)', 'bendahara_baru'],
+                    ['Password', 'Isi password awal yang kuat dan unik (wajib)', 'Isi sendiri'],
+                    ['Role', 'admin, bendahara, atau pencatat (wajib)', 'bendahara'],
                 ],
                 'guruprofil': [
                     ['Kolom', 'Keterangan', 'Contoh'],
@@ -538,4 +603,3 @@ function refreshData(type) {
     }
     // ===== PERBAIKAN BUG MOBILE: session restore & re-check =====
     // Mobile-safe session init: retry jika localStorage belum siap
-    

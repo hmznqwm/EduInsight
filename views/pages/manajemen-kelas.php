@@ -7,7 +7,7 @@
         <p class="text-sm text-gray-500 mt-0.5">Data kelas siswa</p>
       </div>
       <button onclick="mkOpenTambahKelasModal()" id="btnBukaTambahKelas"
-        class="inline-flex items-center justify-center gap-2 bg-[#1b2a4a] hover:bg-[#152238] text-white font-bold text-sm px-4 py-2.5 rounded-xl shadow-sm transition-all active:scale-95 w-full sm:w-auto shrink-0">
+        class="inline-flex items-center justify-center gap-2 bg-[#14532d] hover:bg-[#123c25] text-white font-bold text-sm px-4 py-2.5 rounded-xl shadow-sm transition-all active:scale-95 w-full sm:w-auto shrink-0">
         <i class="fas fa-plus text-xs"></i> Tambah Kelas
       </button>
   </div>
@@ -23,7 +23,7 @@
         <i class="fas fa-search absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 text-xs pointer-events-none"></i>
         <input type="text" id="mkSearchKelas" placeholder="Cari kelas…"
           oninput="mkFilterKelas()"
-          class="w-full pl-8 pr-4 py-2 border border-gray-200 rounded-xl text-sm bg-gray-50 text-gray-800 placeholder:text-gray-400 focus:bg-white focus:border-[#1b2a4a] focus:ring-2 focus:ring-[#b8c4d8] outline-none transition" autocomplete="off">
+          class="w-full pl-8 pr-4 py-2 border border-gray-200 rounded-xl text-sm bg-gray-50 text-gray-800 placeholder:text-gray-400 focus:bg-white focus:border-[#14532d] focus:ring-2 focus:ring-[#bed2c4] outline-none transition" autocomplete="off">
       </div>
     </div>
 

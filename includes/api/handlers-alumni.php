@@ -160,14 +160,8 @@ switch ($action) {
             break;
 
         case 'getAlumniDetail':
-            // PERBAIKAN KEAMANAN: hanya user terautentikasi
-            requireAuth($pdo, $input);
-            $token = $input['token'] ?? '';  // KEAMANAN: tidak membaca dari GET
-            $sess = verifyToken($pdo, $token);
-            if (!$sess) { sendUnauthorized('Sesi berakhir. Silakan login ulang.'); }
-            if (!in_array($sess['role'], ['admin', 'kepsek', 'wakel'], true)) {
-                sendJson(['success' => false, 'message' => 'Akses ditolak']);
-            }
+            // PERBAIKAN KEAMANAN: hanya user terautentikasi dengan role yang diizinkan
+            $sess = $currentSession ?? requireAuth($pdo, $input, ['admin', 'kepsek', 'wakel']);
             $nisn = trim($input['nisn'] ?? '');
 
             $stmt = $pdo->prepare("SELECT * FROM siswa WHERE nisn = ? AND status_siswa = 'alumni'");
@@ -241,7 +235,7 @@ switch ($action) {
         // ==========================================
         case 'deleteAlumni':
             // PERBAIKAN KEAMANAN: hanya admin
-            requireAuth($pdo, $input, ['admin']);
+            requireAuth($pdo, $input, ['admin', 'kepsek', 'sekretaris']);
             $nisn = $input['nisn'] ?? $_GET['nisn'] ?? '';
             // Ambil id siswa sebelum update status, untuk hapus tagihan & transaksi
             $qId = $pdo->prepare("SELECT id FROM siswa WHERE nisn = ? AND status_siswa = 'alumni'");
@@ -258,7 +252,7 @@ switch ($action) {
 
         case 'deleteMultipleAlumni':
             // PERBAIKAN KEAMANAN: hanya admin
-            requireAuth($pdo, $input, ['admin']);
+            requireAuth($pdo, $input, ['admin', 'kepsek', 'sekretaris']);
             $nisnArray = $input['nisnArray'] ?? $input['ids'] ?? [];
             if (!empty($nisnArray)) {
                 $inQuery = implode(',', array_fill(0, count($nisnArray), '?'));

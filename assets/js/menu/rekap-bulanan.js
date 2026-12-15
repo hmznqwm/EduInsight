@@ -1,7 +1,21 @@
-﻿function loadMenuRekapBulanan() {
+let rekapSiswaMidnightTimer;
+
+function jadwalkanPembaruanRekapSiswa() {
+    clearTimeout(rekapSiswaMidnightTimer);
+    const dayMs = 86400000;
+    const nowWib = Date.now() + 7 * 3600000;
+    rekapSiswaMidnightTimer = setTimeout(() => {
+        if (!document.getElementById('view-rekap-bulanan')?.classList.contains('active')) return;
+        loadDataRekapBulanan();
+        jadwalkanPembaruanRekapSiswa();
+    }, dayMs - nowWib % dayMs + 1000);
+}
+
+function loadMenuRekapBulanan() {
     stopAndBack(false);
     setActiveMenu('Rekap Bulanan');
     showView('view-rekap-bulanan');
+    jadwalkanPembaruanRekapSiswa();
     // ===== SINKRONISASI SUMBER DATA =====
     // Manajemen Jadwal = penentu hari/tanggal mapel; Kelola Absen = hari libur;
     // Daftar Hadir = input kehadiran harian. Cache jadwal & penugasan SELALU
@@ -20,7 +34,7 @@
         if (btnGuru)    btnGuru.classList.add('hidden');
         if (panelGuru)  panelGuru.classList.add('hidden');
         if (panelSiswa) panelSiswa.classList.remove('hidden');
-        if (btnSiswa)   btnSiswa.className = 'px-5 py-2.5 text-xs font-bold transition border-b-2 border-blue-600 text-[#1b2a4a] bg-white';
+        if (btnSiswa)   btnSiswa.className = 'px-5 py-2.5 text-xs font-bold transition border-b-2 border-blue-600 text-[#434343] bg-white';
     } else {
         if (btnGuru) btnGuru.classList.remove('hidden');
     }
@@ -52,32 +66,8 @@
         selectBulanGuru.value = new Date().getMonth();
         selectBulanGuru.onchange = loadDataRekapBulananGuru;
     }
-    const wrapKelas = document.getElementById('wrapRekapKelas');
-    if (wrapKelas && !document.getElementById('wrapRekapMapel')) {
-        const wrapMapel = document.createElement('div');
-        wrapMapel.id = 'wrapRekapMapel';
-        wrapMapel.className = wrapKelas.className;
-        wrapMapel.innerHTML = `
-            <select id="rekapMapel" onchange="loadDataRekapBulanan()"
-                class="w-full bg-gray-50 dark:bg-gray-700 border border-gray-200 dark:border-gray-600 text-gray-700 dark:text-gray-200 text-xs rounded-lg p-2 font-bold focus:ring-[#5b7aaa] shadow-sm cursor-pointer">
-                <option value="">-- Pilih Mapel --</option>
-            </select>`;
-        wrapKelas.parentNode.insertBefore(wrapMapel, wrapKelas.nextSibling);
-        // WAJIB: admin memilih mapel eksplisit â€” isi opsi dari master mapel
-        siakadRun
-            .withSuccessHandler(list => {
-                const sel = document.getElementById('rekapMapel');
-                if (!sel) return;
-                (list || []).forEach(m => {
-                    const opt = document.createElement('option');
-                    opt.value = m;
-                    opt.textContent = m;
-                    sel.appendChild(opt);
-                });
-            })
-            .withFailureHandler(() => {})
-            .getDaftarMapel();
-    }
+    const existingWrapMapel = document.getElementById('wrapRekapMapel');
+    if (existingWrapMapel) existingWrapMapel.remove();
     const selectKelas = document.getElementById('rekapKelas');
     const fillDropdown = () => {
         if (currentUser && (currentUser.role === 'guru' || currentUser.role === 'walikelas') && currentUser.kelas) {
@@ -94,7 +84,7 @@
             }
         } else {
             // WAJIB: admin menentukan kelas & mapel sebelum tabel muncul
-            selectKelas.innerHTML = '<option value="">-- Pilih Kelas --</option>';
+            selectKelas.innerHTML = '<option value="">-- Pilih Kelas --</option><option value="SEMUA">-- Semua Kelas --</option>';
             if (existingClasses && existingClasses.length > 0) {
                 existingClasses.forEach(kelas => {
                     const option = document.createElement('option');
@@ -110,7 +100,7 @@
             if (!selG) return;
             selG.innerHTML = '<option value="">-- Semua Kelas --</option>';
             Array.from(selectKelas.options).forEach(o => {
-                if (!o.value) return;
+                if (!o.value || o.value === 'SEMUA') return;
                 const opt = document.createElement('option');
                 opt.value = o.value;
                 opt.textContent = o.value;
@@ -295,37 +285,19 @@ function loadDataRekapBulanan() {
     const tbody = document.getElementById('tbody-rekap-bulanan');
     const thead = document.getElementById('thead-rekap-bulanan');
     if (!tbody || !thead) return;
-    // Filter mapel diproses di SERVER (payload ringan & anti-lag)
-    const selectMapelEl = document.getElementById('rekapMapel');
-    const mapelFilter = selectMapelEl ? selectMapelEl.value.trim() : '';
+    const mapelFilter = '';
     if (!kelas && currentUser && (currentUser.role === 'guru' || currentUser.role === 'walikelas')) {
         tbody.innerHTML = '<tr><td colspan="10" class="p-8 text-center text-yellow-600 font-semibold"><i class="fas fa-exclamation-triangle mr-2"></i>Silakan pilih kelas terlebih dahulu.</td></tr>';
         return;
     }
-    // ADMIN & role lain: cukup pilih KELAS — rekap absensi kelas tersebut
-    // langsung tampil OTOMATIS (satu kelas, bukan semua kelas sekaligus).
-    // Filter mapel opsional: dipilih → tampil tabel khusus per-mapel.
     if (!(currentUser && (currentUser.role === 'guru' || currentUser.role === 'walikelas')) && !kelas) {
         tbody.innerHTML = `<tr><td colspan="10" class="p-12 text-center">
             <div class="flex flex-col items-center gap-2">
                 <i class="fas fa-filter text-3xl text-gray-200"></i>
                 <p class="text-sm text-gray-400 font-semibold">Pilih kelas terlebih dahulu</p>
-                <p class="text-[10px] text-gray-400">Rekap gabungan otomatis tampil. Pilih mapel untuk membuka tabel khusus per mapel.</p>
+                <p class="text-[10px] text-gray-400">Rekap absensi harian siswa akan otomatis ditampilkan.</p>
             </div>
         </td></tr>`;
-        return;
-    }
-    // Filter mapel aktif (admin & role selain guru): muat dulu JADWAL LENGKAP
-    // agar kolom tanggal dibatasi sesuai jadwal mapel tersebut (bentuk tabel
-    // seperti punya guru). Cache sekali per sesi lalu muat ulang.
-    if (mapelFilter && !(currentUser && (currentUser.role === 'guru' || currentUser.role === 'walikelas')) && !Array.isArray(window._jadwalFullRk)) {
-        siakadRun
-            .withSuccessHandler(resJf => {
-                window._jadwalFullRk = (resJf && resJf.success && Array.isArray(resJf.data)) ? resJf.data : [];
-                loadDataRekapBulanan();
-            })
-            .withFailureHandler(() => { window._jadwalFullRk = []; loadDataRekapBulanan(); })
-            .getJadwalList();
         return;
     }
     tbody.innerHTML = '<tr><td colspan="10" class="p-8 text-center"><i class="fas fa-circle-notch fa-spin mr-2"></i>Mengambil data...</td></tr>';
@@ -342,33 +314,6 @@ function loadDataRekapBulanan() {
             return;
         }
         const data = res.data;
-        if (selectMapelEl && data.mapelList) {
-            const prevMapelVal = mapelFilter;
-            // GURU: dropdown mapel hanya berisi mapel yang dia ampu
-            let mapelListRk = data.mapelList;
-            if (currentUser && currentUser.role === 'guru' && Array.isArray(window._guruMengajarList)) {
-                const myMapels = [...new Set(window._guruMengajarList
-                    .map(a => String(a.mata_pelajaran || a.mapel || '').trim())
-                    .filter(Boolean))];
-                const filtered = data.mapelList.filter(m => myMapels.some(x => x.toLowerCase() === String(m).toLowerCase()));
-                mapelListRk = filtered.length > 0 ? filtered : myMapels;
-            }
-            selectMapelEl.innerHTML = '<option value="">-- Pilih Mapel --</option>';
-            mapelListRk.forEach(m => {
-                const opt = document.createElement('option');
-                opt.value = m;
-                opt.textContent = m;
-                if (m === prevMapelVal) opt.selected = true;
-                selectMapelEl.appendChild(opt);
-            });
-            // GURU/WALIKELAS: mapel wajib â€” otomatis pilih mapel pertama
-            // lalu muat ulang rekap dengan filter mapel tersebut.
-            if ((currentUser && (currentUser.role === 'guru' || currentUser.role === 'walikelas')) && !prevMapelVal && mapelListRk.length > 0) {
-                selectMapelEl.selectedIndex = 1;
-                loadDataRekapBulanan();
-                return;
-            }
-        }
         // ===== SATU BARIS PER SISWA (versi gabungan) =====
         // Data absensi per mapel yang disimpan para guru DIKUMPULKAN menjadi
         // satu baris per siswa. Kolom "Absensi Mapel" dihapus — mapel cukup
@@ -381,6 +326,7 @@ function loadDataRekapBulanan() {
             variants.forEach(v => (v.dailyCodes || []).forEach(d => {
                 (byDate[d.date] = byDate[d.date] || []).push({
                     code: d.code,
+                    dayPercent: d.dayPercent,
                     isHoliday: d.isHoliday,
                     mp: v.mapel || '(umum)'
                 });
@@ -388,22 +334,20 @@ function loadDataRekapBulanan() {
             const out = [];
             for (let d = 1; d <= daysInMonth; d++) {
                 const arr = byDate[d] || [];
-                let code = '', best = -1;
+                let code = '', best = -1, dayPct = null;
                 arr.forEach(x => {
                     const p = _rkMprio[x.code];
-                    if (p !== undefined && p > best) { best = p; code = x.code; }
+                    if (p !== undefined && p > best) { best = p; code = x.code; dayPct = x.dayPercent; }
                 });
-                // Rincian asal data: "Matematika: A • B.Indonesia: H"
                 const validArr = arr.filter(x => _rkMprio[x.code] !== undefined);
                 const detail = validArr
                     .map(x => `${x.mp}: ${x.code}`)
                     .join('  •  ');
-                // Persentase kehadiran hari itu = jumlah mapel berstatus Hadir
-                // dibagi total mapel yang tercatat pada tanggal tsb (dipakai
-                // untuk tabel GABUNGAN/tanpa filter mapel).
                 const totalMapelHari = validArr.length;
                 const hadirMapelHari = validArr.filter(x => x.code === 'H').length;
-                const persenHari = totalMapelHari > 0 ? Math.round((hadirMapelHari / totalMapelHari) * 100) : null;
+                const persenHari = code === 'H'
+                    ? (typeof dayPct === 'number' ? dayPct : 100)
+                    : (validArr.length > 0 ? 0 : null);
                 out.push({ date: d, code: code, isHoliday: arr.length ? !!arr[0].isHoliday : false, detail: detail, totalMapel: totalMapelHari, hadirMapel: hadirMapelHari, persen: persenHari });
             }
             return out;
@@ -415,7 +359,7 @@ function loadDataRekapBulanan() {
             if (!byKeyRk[key]) { byKeyRk[key] = { siswa: s, variants: [] }; groupedRk.push(byKeyRk[key]); }
             byKeyRk[key].variants.push(s);
         });
-        const isAdmin = currentUser && currentUser.role === 'admin';
+        const isAdmin = currentUser && ['admin', 'kepsek', 'sekretaris'].includes(currentUser.role);
         const isWaliRk = currentUser && currentUser.role === 'walikelas';
         const isGuruRk = currentUser && currentUser.role === 'guru';
         const mgRk = isGuruRk ? (window._guruMengajarList || []) : [];
@@ -439,11 +383,7 @@ function loadDataRekapBulanan() {
         // (admin tanpa filter), dialog edit akan meminta memilih mapel dulu.
         const mapelAttr = mapelFilter || '';
         const subElRk = document.getElementById('rekapBulananSubtitle');
-        if (subElRk) subElRk.textContent = tglBolehRk
-            ? 'Hanya tanggal hari anda mengajar'
-            : (mapelFilter
-                ? `Tabel Mapel: ${mapelFilter} — ${kelas}`
-                : 'Tabel Gabungan — kolom tanggal = % hadir/hari');
+        if (subElRk) subElRk.textContent = 'Rekap absensi harian siswa';
         let headerHTML = '<th style="position:sticky;left:0;z-index:30;min-width:48px;max-width:48px;width:48px;" class="p-3 text-center bg-gray-100 dark:bg-gray-700 border-r border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-300">No</th>';
         headerHTML += '<th style="position:sticky;left:48px;z-index:30;min-width:160px;max-width:160px;width:160px;" class="p-3 bg-gray-100 dark:bg-gray-700 border-r border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-300">Nama Siswa</th>';
         // Kalender hari-libur untuk pewarnaan kolom tanggal (dari data siswa pertama)
@@ -459,9 +399,9 @@ function loadDataRekapBulanan() {
                 : 'bg-gray-50 dark:bg-gray-700/50 text-gray-600 dark:text-gray-400';
             headerHTML += `<th style="min-width:34px;" class="p-1 text-center text-[10px] border-l border-gray-200 dark:border-gray-700 ${holCls}"><div class="leading-none">${d}</div><div class="text-[7px] font-semibold opacity-75 mt-0.5 leading-none">${wd}</div></th>`;
         }
-        headerHTML += '<th class="p-2 w-8 text-center bg-[#e8ecf4] dark:bg-blue-500/20 text-[#152238] dark:text-blue-300 border-l border-gray-200 dark:border-gray-700 font-bold" title="Hadir">H</th>';
+        headerHTML += '<th class="p-2 w-8 text-center bg-[#e8f1e9] dark:bg-blue-500/20 text-[#313131] dark:text-blue-300 border-l border-gray-200 dark:border-gray-700 font-bold" title="Hadir">H</th>';
         headerHTML += '<th class="p-2 w-8 text-center bg-yellow-50 dark:bg-yellow-500/20 text-yellow-700 dark:text-yellow-300 border-l border-gray-200 dark:border-gray-700 font-bold" title="Sakit">S</th>';
-        headerHTML += '<th class="p-2 w-8 text-center bg-[#e8ecf4] dark:bg-blue-500/20 text-[#152238] dark:text-blue-300 border-l border-gray-200 dark:border-gray-700 font-bold" title="Izin">I</th>';
+        headerHTML += '<th class="p-2 w-8 text-center bg-[#e8f1e9] dark:bg-blue-500/20 text-[#313131] dark:text-blue-300 border-l border-gray-200 dark:border-gray-700 font-bold" title="Izin">I</th>';
         headerHTML += '<th class="p-2 w-8 text-center bg-red-50 dark:bg-red-500/20 text-red-700 dark:text-red-300 border-l border-gray-200 dark:border-gray-700 font-bold" title="Alpa">A</th>';
         headerHTML += '<th class="p-2 w-12 text-center bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300 border-l border-gray-200 dark:border-gray-700 font-bold">%</th>';
         thead.innerHTML = headerHTML;
@@ -484,14 +424,14 @@ function loadDataRekapBulanan() {
                 if (kolomAktifRk && !kolomAktifRk.has(String(day.date))) return;
                 if (day.isHoliday) return;
                 vEff++;
-                if (day.code === 'H')      vh++;
+                if (day.code === 'H' && (day.persen === null || day.persen >= 100)) vh++;
                 else if (day.code === 'S') vs++;
                 else if (day.code === 'I') vi++;
                 else if (day.code === 'A') va++;
             });
             const statsView = { h: vh, s: vs, i: vi, a: va, percent: vEff > 0 ? Math.round((vh / vEff) * 100) : 0 };
-            const rowBg = (idx % 2 === 1) ? 'bg-[#f4f6fb] dark:bg-[#1a2233]' : 'bg-white dark:bg-gray-800';
-            let row = `<tr class="hover:bg-[#e8ecf4]/30 dark:hover:bg-gray-700/30 border-b border-gray-100 dark:border-gray-700 group transition-colors">`;
+            const rowBg = (idx % 2 === 1) ? 'bg-[#f5faf7] dark:bg-[#1b2920]' : 'bg-white dark:bg-gray-800';
+            let row = `<tr class="hover:bg-[#e8f1e9]/30 dark:hover:bg-gray-700/30 border-b border-gray-100 dark:border-gray-700 group transition-colors">`;
             row += `<td style="position:sticky;left:0;z-index:25;min-width:48px;max-width:48px;width:48px;" class="p-3 text-center text-gray-400 text-xs ${rowBg} border-r border-gray-100">${idx + 1}</td>`;
             row += `<td style="position:sticky;left:48px;z-index:25;min-width:160px;max-width:160px;width:160px;" class="p-3 font-bold text-gray-700 text-xs ${rowBg} border-r border-gray-100 truncate" title="${siswa.nama}">
                         ${siswa.nama}
@@ -501,10 +441,6 @@ function loadDataRekapBulanan() {
                 // Kolom tanggal di luar hari aktif sudah dihapus dari header —
                 // baris juga tidak merender selnya.
                 if (kolomAktifRk && !kolomAktifRk.has(String(day.date))) return;
-                // Tabel GABUNGAN (tanpa filter mapel) menampilkan PERSEN kehadiran
-                // hari itu (jumlah mapel Hadir / total mapel tercatat hari itu),
-                // bukan lagi satu huruf H/A/S/I. Tabel per-mapel (mapelFilter aktif)
-                // tetap memakai kode huruf seperti biasa.
                 const modeGabunganRk = !mapelFilter;
                 let colorClass = '';
                 let bgClass = '';
@@ -512,43 +448,40 @@ function loadDataRekapBulanan() {
                 if(day.isHoliday) {
                     bgClass = 'bg-red-50 dark:bg-red-500/10'; colorClass = 'text-red-300 dark:text-red-300/60';
                     cellText = '';
-                } else if (modeGabunganRk) {
-                    if (day.totalMapel > 0) {
-                        const p = day.persen;
-                        if (p >= 90)      { colorClass = 'text-[#1b2a4a] dark:text-blue-300 font-bold'; bgClass = 'bg-[#e8ecf4]/60 dark:bg-blue-500/20'; }
-                        else if (p >= 70) { colorClass = 'text-yellow-600 dark:text-yellow-300 font-bold'; bgClass = 'bg-yellow-50 dark:bg-yellow-500/20'; }
-                        else              { colorClass = 'text-red-600 dark:text-red-300 font-bold'; bgClass = 'bg-red-50 dark:bg-red-500/20'; }
-                        cellText = p + '%';
-                    }
-                } else {
-                    if(day.code === 'H') { colorClass = 'text-[#1b2a4a] dark:text-blue-300 font-bold'; bgClass = 'bg-[#e8ecf4]/60 dark:bg-blue-500/20'; }
-                    else if(day.code === 'S') { colorClass = 'text-yellow-600 dark:text-yellow-300 font-bold'; bgClass = 'bg-yellow-50 dark:bg-yellow-500/20'; }
-                    else if(day.code === 'I') { colorClass = 'text-[#1b2a4a] dark:text-blue-300 font-bold'; bgClass = 'bg-[#e8ecf4] dark:bg-blue-500/20'; }
-                    else if(day.code === 'A') { colorClass = 'text-red-600 dark:text-red-300 font-bold'; bgClass = 'bg-red-50 dark:bg-red-500/20'; }
-                    cellText = day.code || '';
+                } else if (day.code === 'H') {
+                    const p = typeof day.persen === 'number' ? day.persen : 100;
+                    if (p >= 100) { colorClass = 'text-[#14532d] dark:text-green-300 font-bold'; bgClass = 'bg-[#e8f1e9]/60 dark:bg-green-500/20'; }
+                    else          { colorClass = 'text-amber-700 dark:text-amber-300 font-bold'; bgClass = 'bg-amber-50 dark:bg-amber-500/20'; }
+                    cellText = p >= 100 ? 'H' : p + '%';
+                } else if (day.code === 'S') {
+                    colorClass = 'text-yellow-600 dark:text-yellow-300 font-bold'; bgClass = 'bg-yellow-50 dark:bg-yellow-500/20';
+                    cellText = 'S';
+                } else if (day.code === 'I') {
+                    colorClass = 'text-[#434343] dark:text-blue-300 font-bold'; bgClass = 'bg-[#e8f1e9] dark:bg-blue-500/20';
+                    cellText = 'I';
+                } else if (day.code === 'A') {
+                    colorClass = 'text-red-600 dark:text-red-300 font-bold'; bgClass = 'bg-red-50 dark:bg-red-500/20';
+                    cellText = 'A';
                 }
-                // Tombol edit/hapus per sel HANYA untuk tabel per-mapel (H/S/I/A).
-                // Tabel gabungan (mode persen "%") murni ringkasan, jadi tidak
-                // boleh diubah/dihapus langsung dari situ.
-                const bisa_aksi = !day.isHoliday && !modeGabunganRk && barisBolehEdit(siswa);
+                const bisa_aksi = !day.isHoliday && (isAdmin || isWaliRk || isGuruRk);
                 const tglSel = `${rekapTahunVal}-${rekapBulanVal}-${String(day.date).padStart(2,'0')}`;
                 const codeToStatus = { H: 'Hadir', S: 'Sakit', I: 'Izin', A: 'Alpa' };
                 const statusPenuh = codeToStatus[day.code] || day.code || '';
-                const hasEntry = modeGabunganRk ? (day.totalMapel > 0) : ['H','S','I','A'].includes(day.code);
-                const editBtn = bisa_aksi ? `<button onclick="editStatusRekap('${_rkEscJs(siswa.nisn)}','${_rkEscJs(siswa.nama)}','${_rkEscJs(siswa.kelas)}','${_rkEscJs(tglSel)}','${_rkEscJs(mapelAttr)}','${_rkEscJs(statusPenuh)}')" class="text-blue-500 hover:text-[#152238] transition bg-white/80 rounded" title="${mapelAttr ? 'Edit / Input status (' + mapelAttr + ')' : 'Edit / Input status — pilih mapel'}"><svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg></button>` : '';
+                const hasEntry = ['H','S','I','A'].includes(day.code);
+                const editBtn = bisa_aksi ? `<button onclick="editStatusRekap('${_rkEscJs(siswa.nisn)}','${_rkEscJs(siswa.nama)}','${_rkEscJs(siswa.kelas)}','${_rkEscJs(tglSel)}','${_rkEscJs(mapelAttr)}','${_rkEscJs(statusPenuh)}')" class="text-blue-500 hover:text-[#313131] transition bg-white/80 rounded" title="${mapelAttr ? 'Edit / Input status (' + mapelAttr + ')' : 'Edit / Input status — pilih mapel'}"><svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg></button>` : '';
                 const delBtn = (bisa_aksi && hasEntry) ? `<button onclick="hapusAbsensiRekap('${_rkEscJs(siswa.nisn)}','${_rkEscJs(siswa.nama)}','${_rkEscJs(tglSel)}','${_rkEscJs(mapelAttr)}')" class="text-red-400 hover:text-red-600 transition bg-white/80 rounded" title="Hapus entri"><svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>` : '';
                 // Tombol aksi memakai posisi ABSOLUTE (overlay) supaya tidak
                 // mengubah lebar sel tanggal â€” kolom tetap rata & tidak bergeser.
-                const aksiBtn = (editBtn || delBtn) ? `<span style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);gap:2px;align-items:center;background:white;border:1px solid #e5e7eb;border-radius:6px;padding:1px 3px;box-shadow:0 1px 4px rgba(0,0,0,0.12);white-space:nowrap;z-index:15;" class="hidden group-hover:flex rekap-aksi-overlay" onclick="event.stopPropagation()">${editBtn}${delBtn}</span>` : '';
+                const aksiBtn = (editBtn || delBtn) ? `<span style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);gap:2px;align-items:center;background:white;border:1px solid #e6eae7;border-radius:6px;padding:1px 3px;box-shadow:0 1px 4px rgba(0,0,0,0.12);white-space:nowrap;z-index:15;" class="hidden group-hover:flex rekap-aksi-overlay" onclick="event.stopPropagation()">${editBtn}${delBtn}</span>` : '';
                 const cellTitle = day.detail
                     ? `Rincian mapel — ${day.detail.replace(/"/g, '&quot;')}${modeGabunganRk && day.totalMapel > 0 ? ` (${day.hadirMapel}/${day.totalMapel} hadir)` : ''}`
                     : '';
                 row += `<td style="min-width:30px;position:relative;" class="p-1 text-center text-[10px] border-l border-gray-100 dark:border-gray-700 ${colorClass} ${bgClass}" ${cellTitle ? `title="${cellTitle}"` : ''}>${cellText}${aksiBtn}</td>`;
             });
-            const pColor = statsView.percent < 70 ? 'text-red-600 dark:text-red-400' : (statsView.percent < 90 ? 'text-yellow-600 dark:text-yellow-400' : 'text-[#1b2a4a] dark:text-blue-300');
-            row += `<td class="p-2 text-center text-xs font-bold text-[#152238] dark:text-blue-300 bg-[#e8ecf4]/30 dark:bg-blue-500/10 border-l border-gray-100 dark:border-gray-700">${statsView.h}</td>`;
+            const pColor = statsView.percent < 70 ? 'text-red-600 dark:text-red-400' : (statsView.percent < 90 ? 'text-yellow-600 dark:text-yellow-400' : 'text-[#434343] dark:text-blue-300');
+            row += `<td class="p-2 text-center text-xs font-bold text-[#313131] dark:text-blue-300 bg-[#e8f1e9]/30 dark:bg-blue-500/10 border-l border-gray-100 dark:border-gray-700">${statsView.h}</td>`;
             row += `<td class="p-2 text-center text-xs font-bold text-yellow-700 dark:text-yellow-300 bg-yellow-50/30 dark:bg-yellow-500/10 border-l border-gray-100 dark:border-gray-700">${statsView.s}</td>`;
-            row += `<td class="p-2 text-center text-xs font-bold text-[#152238] dark:text-blue-300 bg-[#e8ecf4]/30 dark:bg-blue-500/10 border-l border-gray-100 dark:border-gray-700">${statsView.i}</td>`;
+            row += `<td class="p-2 text-center text-xs font-bold text-[#313131] dark:text-blue-300 bg-[#e8f1e9]/30 dark:bg-blue-500/10 border-l border-gray-100 dark:border-gray-700">${statsView.i}</td>`;
             row += `<td class="p-2 text-center text-xs font-bold text-red-700 dark:text-red-300 bg-red-50/30 dark:bg-red-500/10 border-l border-gray-100 dark:border-gray-700">${statsView.a}</td>`;
             row += `<td class="p-2 text-center text-xs font-bold ${pColor} bg-gray-50 dark:bg-gray-700/50 border-l border-gray-100 dark:border-gray-700">${statsView.percent}%</td>`;
             row += `</tr>`;
@@ -563,7 +496,7 @@ function loadDataRekapBulanan() {
             if (theadGuru) theadGuru.innerHTML = '';
             if (tbodyGuru) tbodyGuru.innerHTML = '<tr><td colspan="40" class="p-8 text-center text-gray-400">Tidak ada data guru untuk periode ini.</td></tr>';
         }
-    }).getMonthlyReportData(currentUser ? currentUser.token : '', parseInt(bulan) + 1, parseInt(tahun), kelas, mapelFilter);
+    }).getMonthlyReportData(currentUser ? currentUser.token : '', parseInt(bulan) + 1, parseInt(tahun), kelas === 'SEMUA' ? '' : kelas, mapelFilter);
 }
 function editStatusRekap(nisn, nama, kelas, tanggal, mapel, statusSaat) {
     // ATURAN: setiap absensi wajib diikuti mapel â€” jika entri belum punya mapel, wajib dipilih
@@ -580,7 +513,7 @@ function editStatusRekap(nisn, nama, kelas, tanggal, mapel, statusSaat) {
     }
     const mapelLabel = mapel ? ` <b>(${mapel})</b>` : '';
     const colorMap = {
-        Hadir: 'bg-[#1b2a4a] text-white border-[#1b2a4a]',
+        Hadir: 'bg-[#14532d] text-white border-[#14532d]',
         Sakit: 'bg-yellow-400 text-white border-yellow-400',
         Izin:  'bg-blue-500 text-white border-blue-500',
         Alpa:  'bg-red-500 text-white border-red-500'
@@ -608,7 +541,7 @@ function editStatusRekap(nisn, nama, kelas, tanggal, mapel, statusSaat) {
             </div>`,
         showConfirmButton: true,
         confirmButtonText: 'Simpan',
-        confirmButtonColor: '#2563eb',
+        confirmButtonColor: '#176b3a',
         showCancelButton: true,
         cancelButtonText: 'Batal',
         didOpen: () => {
@@ -700,8 +633,8 @@ function switchRekapBulananTab(tab) {
     // Filter & tombol berada di HEADER (mepet kanan) — tampilkan yang sesuai tab
     const toolbarSiswaRk = document.getElementById('toolbarRekapSiswa');
     const toolbarGuruRk  = document.getElementById('toolbarRekapGuru');
-    const activeClass   = 'px-5 py-2.5 text-xs font-bold transition border-b-2 border-blue-600 text-[#1b2a4a] bg-white';
-    const inactiveClass = 'px-5 py-2.5 text-xs font-bold transition border-b-2 border-transparent text-gray-500 hover:text-[#1b2a4a]';
+    const activeClass   = 'px-5 py-2.5 text-xs font-bold transition border-b-2 border-blue-600 text-[#434343] bg-white';
+    const inactiveClass = 'px-5 py-2.5 text-xs font-bold transition border-b-2 border-transparent text-gray-500 hover:text-[#434343]';
     if (tab === 'siswa') {
         panelSiswa.classList.remove('hidden');
         panelGuru.classList.add('hidden');
@@ -747,10 +680,56 @@ function loadDataRekapBulananGuru() {
         renderRekapBulananGuruTable(res.data);
     }).getMonthlyReportData(currentUser ? currentUser.token : '', parseInt(bulan) + 1, parseInt(tahun), kelas, '', kelas);
 }
-function renderRekapBulananGuruTable(data) {
+const _RK_PAGE_SIZE = 10;
+let _rkSiswaPage = 1;
+let _rkGuruPage = 1;
+let _rkSiswaResultCache = null;
+let _rkGuruDataCache = null;
+
+function _updateRekapFooter(footerId, infoId, prevId, nextId, total, page, pageSize) {
+    const footer = document.getElementById(footerId);
+    const info = document.getElementById(infoId);
+    const prevBtn = document.getElementById(prevId);
+    const nextBtn = document.getElementById(nextId);
+    if (!footer) return;
+    footer.classList.remove('hidden');
+    if (!total || total <= 0) {
+        if (info) info.textContent = 'Menampilkan 0 data';
+        if (prevBtn) prevBtn.disabled = true;
+        if (nextBtn) nextBtn.disabled = true;
+        return;
+    }
+    const totalPages = Math.max(1, Math.ceil(total / pageSize));
+    const curPage = Math.min(Math.max(1, page), totalPages);
+    const startIdx = (curPage - 1) * pageSize;
+    const endIdx = Math.min(startIdx + pageSize, total);
+    if (info) info.textContent = `Menampilkan ${startIdx + 1}-${endIdx} dari ${total} data (Hal ${curPage}/${totalPages})`;
+    if (prevBtn) prevBtn.disabled = curPage <= 1;
+    if (nextBtn) nextBtn.disabled = curPage >= totalPages;
+}
+
+window.rekapBulananChangePage = function (tab, delta) {
+    if (tab === 'guru') {
+        if (!_rkGuruDataCache) return;
+        const total = (_rkGuruDataCache.teachers || []).length;
+        const totalPages = Math.max(1, Math.ceil(total / _RK_PAGE_SIZE));
+        _rkGuruPage = Math.min(Math.max(1, _rkGuruPage + delta), totalPages);
+        renderRekapBulananGuruTable(_rkGuruDataCache, true);
+    } else {
+        if (!_rkSiswaResultCache) return;
+        const total = ((_rkSiswaResultCache.data && _rkSiswaResultCache.data.students) || []).length;
+        const totalPages = Math.max(1, Math.ceil(total / _RK_PAGE_SIZE));
+        _rkSiswaPage = Math.min(Math.max(1, _rkSiswaPage + delta), totalPages);
+        renderRekapTable(_rkSiswaResultCache, true);
+    }
+};
+
+function renderRekapBulananGuruTable(data, keepPage) {
     const thead = document.getElementById('thead-rekap-bulanan-guru');
     const tbody = document.getElementById('tbody-rekap-bulanan-guru');
     if (!thead || !tbody) return;
+    _rkGuruDataCache = data;
+    if (!keepPage) _rkGuruPage = 1;
     // Tabel guru memakai filter MILIKNYA (kelas/bulan/tahun tab guru) —
     // tidak lagi membaca dropdown mapel milik tab siswa.
     let teachers = data.teachers || [];
@@ -758,7 +737,6 @@ function renderRekapBulananGuruTable(data) {
     const sampleDaily = teachers.length > 0 ? teachers[0].dailyCodes : [];
     let headerHTML = '<th class="p-3 w-12 min-w-[48px] max-w-[48px] text-center bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300 sticky left-0 z-20 border-r border-gray-200 dark:border-gray-700">No</th>';
     headerHTML += '<th class="p-3 w-40 bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300 sticky left-[48px] z-20 border-r border-gray-200 dark:border-gray-700">Nama Guru</th>';
-    headerHTML += '<th class="p-3 w-28 bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300 text-xs">Mapel</th>';
     for (let d = 1; d <= daysInMonth; d++) {
         const dayInfo   = sampleDaily[d - 1];
         const isHoliday = dayInfo ? dayInfo.isHoliday : false;
@@ -767,23 +745,28 @@ function renderRekapBulananGuruTable(data) {
             : 'bg-gray-50 dark:bg-gray-700/50 text-gray-600 dark:text-gray-400 border-gray-200 dark:border-gray-700';
         headerHTML += `<th class="p-1 w-8 text-center border-l ${hClass} text-[10px]">${d}</th>`;
     }
-    headerHTML += '<th class="p-2 w-8 text-center bg-[#e8ecf4] dark:bg-blue-500/20 text-[#152238] dark:text-blue-300 border-l border-gray-200 dark:border-gray-700">H</th>';
+    headerHTML += '<th class="p-2 w-8 text-center bg-[#e8f1e9] dark:bg-blue-500/20 text-[#313131] dark:text-blue-300 border-l border-gray-200 dark:border-gray-700">H</th>';
     headerHTML += '<th class="p-2 w-8 text-center bg-yellow-50 dark:bg-yellow-500/20 text-yellow-700 dark:text-yellow-300 border-l border-gray-200 dark:border-gray-700">S</th>';
-    headerHTML += '<th class="p-2 w-8 text-center bg-[#e8ecf4] dark:bg-blue-500/20 text-[#152238] dark:text-blue-300 border-l border-gray-200 dark:border-gray-700">I</th>';
+    headerHTML += '<th class="p-2 w-8 text-center bg-[#e8f1e9] dark:bg-blue-500/20 text-[#313131] dark:text-blue-300 border-l border-gray-200 dark:border-gray-700">I</th>';
     headerHTML += '<th class="p-2 w-8 text-center bg-red-50 dark:bg-red-500/20 text-red-700 dark:text-red-300 border-l border-gray-200 dark:border-gray-700">A</th>';
     headerHTML += '<th class="p-2 w-12 text-center bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300 border-l border-gray-200 dark:border-gray-700">%</th>';
     thead.innerHTML = headerHTML;
     if (teachers.length === 0) {
         tbody.innerHTML = '<tr><td colspan="40" class="p-8 text-center text-gray-400">Tidak ada data guru.</td></tr>';
+        _updateRekapFooter('footer-rekap-bulanan-guru', 'info-rekap-bulanan-guru', 'btn-prev-rekap-bulanan-guru', 'btn-next-rekap-bulanan-guru', 0, 1, _RK_PAGE_SIZE);
         return;
     }
-    const isAdminOnly = currentUser && currentUser.role === 'admin';
+    const totalPagesGuru = Math.max(1, Math.ceil(teachers.length / _RK_PAGE_SIZE));
+    if (_rkGuruPage > totalPagesGuru) _rkGuruPage = totalPagesGuru;
+    const startIdxGuru = (_rkGuruPage - 1) * _RK_PAGE_SIZE;
+    const pagedTeachers = teachers.slice(startIdxGuru, startIdxGuru + _RK_PAGE_SIZE);
+    const isAdminOnly = currentUser && ['admin', 'kepsek', 'sekretaris'].includes(currentUser.role);
     const _bulanGuruEl = document.getElementById('rekapBulanGuru') || document.getElementById('rekapBulan');
     const _tahunGuruEl = document.getElementById('rekapTahunGuru') || document.getElementById('rekapTahun');
     const rekapBulanVal  = String(parseInt(_bulanGuruEl.value) + 1).padStart(2, '0');
     const rekapTahunVal  = _tahunGuruEl.value;
     let rowsHTML = '';
-    teachers.forEach((guru, idx) => {
+    pagedTeachers.forEach((guru, idx) => {
         let dailyCells = '';
         guru.dailyCodes.forEach(day => {
             // Kolom tanggal yang guru ybs TIDAK ada jadwal mengajar (bukan hari
@@ -794,11 +777,17 @@ function renderRekapBulananGuruTable(data) {
             const tanpaJadwalRk = day.isTeachingDay === false;
             let colorClass = '';
             let bgClass    = '';
-            if (day.isHoliday) { bgClass = 'bg-red-50 dark:bg-red-500/10'; colorClass = 'text-red-300 dark:text-red-300/60'; }
-            else if (tanpaJadwalRk) { bgClass = 'bg-gray-100 dark:bg-gray-700/40'; colorClass = 'text-gray-300 dark:text-gray-600'; }
-            else if (day.code === 'H') { colorClass = 'text-[#1b2a4a] dark:text-blue-300 font-bold'; bgClass = 'bg-[#e8ecf4] dark:bg-blue-500/20'; }
+            let cellDisplay = day.code || '';
+            if (day.isHoliday) { bgClass = 'bg-red-50 dark:bg-red-500/10'; colorClass = 'text-red-300 dark:text-red-300/60'; cellDisplay = ''; }
+            else if (tanpaJadwalRk) { bgClass = 'bg-gray-100 dark:bg-gray-700/40'; colorClass = 'text-gray-300 dark:text-gray-600'; cellDisplay = '—'; }
+            else if (day.code === 'H') {
+                const gp = typeof day.dayPercent === 'number' ? day.dayPercent : 100;
+                if (gp >= 100) { colorClass = 'text-[#14532d] dark:text-green-300 font-bold'; bgClass = 'bg-[#e8f1e9]/60 dark:bg-green-500/20'; }
+                else           { colorClass = 'text-amber-700 dark:text-amber-300 font-bold'; bgClass = 'bg-amber-50 dark:bg-amber-500/20'; }
+                cellDisplay = gp + '%';
+            }
             else if (day.code === 'S') { colorClass = 'text-yellow-600 dark:text-yellow-300 font-bold'; bgClass = 'bg-yellow-50 dark:bg-yellow-500/20'; }
-            else if (day.code === 'I') { colorClass = 'text-[#1b2a4a] dark:text-blue-300 font-bold'; bgClass = 'bg-[#e8ecf4] dark:bg-blue-500/20'; }
+            else if (day.code === 'I') { colorClass = 'text-[#434343] dark:text-blue-300 font-bold'; bgClass = 'bg-[#e8f1e9] dark:bg-blue-500/20'; }
             else if (day.code === 'A') { colorClass = 'text-red-600 dark:text-red-300 font-bold'; bgClass = 'bg-red-50 dark:bg-red-500/20'; }
             const bisa_aksi = isAdminOnly && !day.isHoliday && !tanpaJadwalRk;
             const tglSel = `${rekapTahunVal}-${rekapBulanVal}-${String(day.date).padStart(2,'0')}`;
@@ -806,36 +795,36 @@ function renderRekapBulananGuruTable(data) {
             const statusPenuh = codeToStatus[day.code] || day.code || '';
             const mapelAttr = guru.mapel || '';
             const hasEntry = ['H','S','I','A'].includes(day.code);
-            const editBtn = bisa_aksi ? `<button onclick="editStatusRekapGuru('${_rkEscJs(guru.nip)}','${_rkEscJs(guru.nama)}','${_rkEscJs(tglSel)}','${_rkEscJs(mapelAttr)}','${_rkEscJs(statusPenuh)}')" class="text-blue-500 hover:text-[#152238] transition" title="Edit / Input status"><svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg></button>` : '';
+            const editBtn = bisa_aksi ? `<button onclick="editStatusRekapGuru('${_rkEscJs(guru.nip)}','${_rkEscJs(guru.nama)}','${_rkEscJs(tglSel)}','${_rkEscJs(mapelAttr)}','${_rkEscJs(statusPenuh)}')" class="text-blue-500 hover:text-[#313131] transition" title="Edit / Input status"><svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg></button>` : '';
             const delBtn = (bisa_aksi && hasEntry) ? `<button onclick="hapusAbsensiRekapGuru('${_rkEscJs(guru.nip)}','${_rkEscJs(guru.nama)}','${_rkEscJs(tglSel)}','${_rkEscJs(mapelAttr)}')" class="text-red-400 hover:text-red-600 transition" title="Hapus entri"><svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>` : '';
             const aksiBtn = (editBtn || delBtn) ? `<span class="hidden group-hover:inline-flex gap-0.5 ml-0.5 z-10">${editBtn}${delBtn}</span>` : '';
             const cellTitleRk = tanpaJadwalRk ? 'title="Tidak ada jadwal mengajar hari ini"' : '';
-            dailyCells += `<td class="p-1 text-center text-[10px] border-l border-gray-100 ${colorClass} ${bgClass} relative" ${cellTitleRk}>${tanpaJadwalRk ? '—' : (day.code || '')}${aksiBtn}</td>`;
+            dailyCells += `<td class="p-1 text-center text-[10px] border-l border-gray-100 ${colorClass} ${bgClass} relative" ${cellTitleRk}>${cellDisplay}${aksiBtn}</td>`;
         });
         const s = guru.stats;
-        const pColor = s.percent < 70 ? 'text-red-600 dark:text-red-400' : (s.percent < 90 ? 'text-yellow-600 dark:text-yellow-400' : 'text-[#1b2a4a] dark:text-blue-300');
+        const pColor = s.percent < 70 ? 'text-red-600 dark:text-red-400' : (s.percent < 90 ? 'text-yellow-600 dark:text-yellow-400' : 'text-[#434343] dark:text-blue-300');
         rowsHTML += `
             <tr class="hover:bg-gray-50 dark:hover:bg-gray-700/30 border-b border-gray-100 dark:border-gray-700 group transition-colors">
-                <td class="p-3 text-center text-gray-500 dark:text-gray-400 text-xs sticky left-0 bg-white dark:bg-gray-800 group-hover:bg-gray-50 dark:group-hover:bg-gray-700/50 z-10 border-r border-gray-100 dark:border-gray-700 min-w-[48px] max-w-[48px]">${idx + 1}</td>
+                <td class="p-3 text-center text-gray-500 dark:text-gray-400 text-xs sticky left-0 bg-white dark:bg-gray-800 group-hover:bg-gray-50 dark:group-hover:bg-gray-700/50 z-10 border-r border-gray-100 dark:border-gray-700 min-w-[48px] max-w-[48px]">${startIdxGuru + idx + 1}</td>
                 <td class="p-3 font-bold text-gray-700 dark:text-gray-200 text-xs sticky left-[48px] bg-white dark:bg-gray-800 group-hover:bg-gray-50 dark:group-hover:bg-gray-700/50 z-10 border-r border-gray-100 dark:border-gray-700 truncate max-w-[150px]" title="${guru.nama}">
                     ${guru.nama}
                     <div class="text-[10px] font-normal text-gray-400">${guru.nip || '-'}</div>
                 </td>
-                <td class="p-2 text-xs text-gray-500">${guru.mapel || '(mapel belum diisi)'}</td>
                 ${dailyCells}
-                <td class="p-2 text-center text-xs font-bold text-[#152238] dark:text-blue-300 bg-[#e8ecf4]/30 dark:bg-blue-500/10 border-l border-gray-100 dark:border-gray-700">${s.h}</td>
+                <td class="p-2 text-center text-xs font-bold text-[#313131] dark:text-blue-300 bg-[#e8f1e9]/30 dark:bg-blue-500/10 border-l border-gray-100 dark:border-gray-700">${s.h}</td>
                 <td class="p-2 text-center text-xs font-bold text-yellow-700 dark:text-yellow-300 bg-yellow-50/30 dark:bg-yellow-500/10 border-l border-gray-100 dark:border-gray-700">${s.s}</td>
-                <td class="p-2 text-center text-xs font-bold text-[#152238] dark:text-blue-300 bg-[#e8ecf4]/30 dark:bg-blue-500/10 border-l border-gray-100 dark:border-gray-700">${s.i}</td>
+                <td class="p-2 text-center text-xs font-bold text-[#313131] dark:text-blue-300 bg-[#e8f1e9]/30 dark:bg-blue-500/10 border-l border-gray-100 dark:border-gray-700">${s.i}</td>
                 <td class="p-2 text-center text-xs font-bold text-red-700 dark:text-red-300 bg-red-50/30 dark:bg-red-500/10 border-l border-gray-100 dark:border-gray-700">${s.a}</td>
                 <td class="p-2 text-center text-xs font-bold ${pColor} bg-gray-50 dark:bg-gray-700/50 border-l border-gray-100 dark:border-gray-700">${s.percent}%</td>
             </tr>`;
     });
     tbody.innerHTML = rowsHTML;
+    _updateRekapFooter('footer-rekap-bulanan-guru', 'info-rekap-bulanan-guru', 'btn-prev-rekap-bulanan-guru', 'btn-next-rekap-bulanan-guru', teachers.length, _rkGuruPage, _RK_PAGE_SIZE);
 }
 function editStatusRekapGuru(nip, nama, tanggal, mapel, statusSaat) {
     const mapelLabel = mapel ? ` <b>(${mapel})</b>` : '';
     const colorMap = {
-        Hadir: 'bg-[#1b2a4a] text-white border-[#1b2a4a]',
+        Hadir: 'bg-[#14532d] text-white border-[#14532d]',
         Sakit: 'bg-yellow-400 text-white border-yellow-400',
         Izin:  'bg-blue-500 text-white border-blue-500',
         Alpa:  'bg-red-500 text-white border-red-500'
@@ -859,7 +848,7 @@ function editStatusRekapGuru(nip, nama, tanggal, mapel, statusSaat) {
             </div>`,
         showConfirmButton: true,
         confirmButtonText: 'Simpan',
-        confirmButtonColor: '#2563eb',
+        confirmButtonColor: '#176b3a',
         showCancelButton: true,
         cancelButtonText: 'Batal',
         didOpen: () => {
@@ -928,11 +917,14 @@ function hapusAbsensiRekapGuru(nip, nama, tanggal, mapel) {
             .deleteAbsensiGuruEntry(currentUser.token, nip, tanggal, mapel);
     });
 }
-function renderRekapTable(result) {
+function renderRekapTable(result, keepPage) {
     if (!result.success) {
         document.getElementById('tbody-rekap-bulanan').innerHTML = `<tr><td colspan="100%" class="p-8 text-center text-red-500">${result.message}</td></tr>`;
+        _updateRekapFooter('footer-rekap-bulanan', 'info-rekap-bulanan', 'btn-prev-rekap-bulanan', 'btn-next-rekap-bulanan', 0, 1, _RK_PAGE_SIZE);
         return;
     }
+    _rkSiswaResultCache = result;
+    if (!keepPage) _rkSiswaPage = 1;
     const { daysInMonth, students } = result.data;
     const thead = document.getElementById('thead-rekap-bulanan');
     const tbody = document.getElementById('tbody-rekap-bulanan');
@@ -950,19 +942,24 @@ function renderRekapTable(result) {
         headerHtml += `<th class="p-1 w-8 text-center border-l ${headerClass} text-[10px]">${d}</th>`;
     }
     headerHtml += `
-        <th class="p-2 w-10 text-center bg-[#e8ecf4] text-[#152238] border-l-2 border-gray-200">H</th>
+        <th class="p-2 w-10 text-center bg-[#e8f1e9] text-[#313131] border-l-2 border-gray-200">H</th>
         <th class="p-2 w-10 text-center bg-yellow-50 text-yellow-700">S</th>
-        <th class="p-2 w-10 text-center bg-[#e8ecf4] text-[#152238]">I</th>
+        <th class="p-2 w-10 text-center bg-[#e8f1e9] text-[#313131]">I</th>
         <th class="p-2 w-10 text-center bg-red-50 text-red-700">A</th>
-        <th class="p-2 w-16 text-center bg-[#e8ecf4] text-[#152238] font-bold">%</th>
+        <th class="p-2 w-16 text-center bg-[#e8f1e9] text-[#313131] font-bold">%</th>
     `;
     thead.innerHTML = headerHtml;
     if (students.length === 0) {
         tbody.innerHTML = '<tr><td colspan="100%" class="p-8 text-center text-gray-400">Tidak ada data siswa.</td></tr>';
+        _updateRekapFooter('footer-rekap-bulanan', 'info-rekap-bulanan', 'btn-prev-rekap-bulanan', 'btn-next-rekap-bulanan', 0, 1, _RK_PAGE_SIZE);
         return;
     }
+    const totalPagesSiswa = Math.max(1, Math.ceil(students.length / _RK_PAGE_SIZE));
+    if (_rkSiswaPage > totalPagesSiswa) _rkSiswaPage = totalPagesSiswa;
+    const startIdxSiswa = (_rkSiswaPage - 1) * _RK_PAGE_SIZE;
+    const pagedStudents = students.slice(startIdxSiswa, startIdxSiswa + _RK_PAGE_SIZE);
     let bodyHtml = '';
-    students.forEach((siswa, index) => {
+    pagedStudents.forEach((siswa, index) => {
         let dailyCells = '';
         siswa.dailyCodes.forEach(day => {
             let bgClass = '';
@@ -974,16 +971,16 @@ function renderRekapTable(result) {
                 content = ''; 
             } else {
                 if (day.code === 'H') { 
-                    bgClass = 'bg-[#d0d8e8]'; 
-                    textClass = 'text-[#152238] font-bold'; 
+                    bgClass = 'bg-[#d4e4d7]';
+                    textClass = 'text-[#313131] font-bold';
                 }
                 else if (day.code === 'S') { 
                     bgClass = 'bg-yellow-100'; 
                     textClass = 'text-yellow-700 font-bold'; 
                 }
                 else if (day.code === 'I') { 
-                    bgClass = 'bg-[#d0d8e8]'; 
-                    textClass = 'text-[#152238] font-bold'; 
+                    bgClass = 'bg-[#d4e4d7]';
+                    textClass = 'text-[#313131] font-bold';
                 }
                 else if (day.code === 'A') { 
                     bgClass = 'bg-red-100'; 
@@ -997,27 +994,33 @@ function renderRekapTable(result) {
             dailyCells += `<td class="p-1 text-center border ${borderClass} ${bgClass} ${textClass} text-[10px]">${content}</td>`;
         });
         const stats = siswa.stats;
-        const percentColor = stats.percent < 70 ? 'text-red-600' : (stats.percent < 90 ? 'text-yellow-600' : 'text-[#1b2a4a]');
+        const percentColor = stats.percent < 70 ? 'text-red-600' : (stats.percent < 90 ? 'text-yellow-600' : 'text-[#434343]');
         bodyHtml += `
             <tr class="hover:bg-gray-50 transition border-b border-gray-50">
-                <td class="p-2 text-center border-r border-gray-200 sticky left-0 bg-white z-10 font-medium text-gray-500">${index + 1}</td>
+                <td class="p-2 text-center border-r border-gray-200 sticky left-0 bg-white z-10 font-medium text-gray-500">${startIdxSiswa + index + 1}</td>
                 <td class="p-2 border-r border-gray-200 sticky left-10 bg-white z-10 shadow-sm whitespace-nowrap overflow-hidden text-ellipsis max-w-[200px]" title="${siswa.nama}">
                     <div class="font-bold text-gray-700 text-xs">${siswa.nama}</div>
                     <div class="text-[10px] text-gray-400">${siswa.nisn}</div>
                 </td>
                 ${dailyCells}
-                <td class="p-1 text-center font-bold text-[#1b2a4a] bg-[#e8ecf4]/30 border-l-2 border-gray-100">${stats.h}</td>
+                <td class="p-1 text-center font-bold text-[#434343] bg-[#e8f1e9]/30 border-l-2 border-gray-100">${stats.h}</td>
                 <td class="p-1 text-center font-bold text-yellow-600 bg-yellow-50/30">${stats.s}</td>
-                <td class="p-1 text-center font-bold text-[#1b2a4a] bg-[#e8ecf4]/30">${stats.i}</td>
+                <td class="p-1 text-center font-bold text-[#434343] bg-[#e8f1e9]/30">${stats.i}</td>
                 <td class="p-1 text-center font-bold text-red-600 bg-red-50/30">${stats.a}</td>
-                <td class="p-1 text-center font-bold ${percentColor} bg-[#e8ecf4] border-l border-gray-200">${stats.percent}%</td>
+                <td class="p-1 text-center font-bold ${percentColor} bg-[#e8f1e9] border-l border-gray-200">${stats.percent}%</td>
             </tr>
         `;
     });
     tbody.innerHTML = bodyHtml;
+    _updateRekapFooter('footer-rekap-bulanan', 'info-rekap-bulanan', 'btn-prev-rekap-bulanan', 'btn-next-rekap-bulanan', students.length, _rkSiswaPage, _RK_PAGE_SIZE);
 }
 async function exportRekapBulananExcel() {
-    await ensureLib('xlsx');
+    try {
+        await ensureLib('xlsx');
+    } catch (error) {
+        showAlert('error', 'Gagal memuat fitur Excel. Coba lagi.');
+        return;
+    }
     const NAMA_BULAN = ['Januari','Februari','Maret','April','Mei','Juni',
                         'Juli','Agustus','September','Oktober','November','Desember'];
     // Export mengikuti filter TAB YANG SEDANG AKTIF (siswa / guru punya filter sendiri)
@@ -1049,9 +1052,10 @@ async function exportRekapBulananExcel() {
     const theadGuru  = document.getElementById('thead-rekap-bulanan-guru');
     const tbodyGuru  = document.getElementById('tbody-rekap-bulanan-guru');
 
-    const adaSiswaEx = theadSiswa && tbodySiswa && tbodySiswa.querySelectorAll('tr').length > 0;
-    const adaGuruEx  = theadGuru && tbodyGuru && tbodyGuru.querySelectorAll('tr').length > 0 &&
-                       !tbodyGuru.querySelector('.fa-circle-notch');
+    const adaSiswaEx = !diTabGuruX && theadSiswa?.querySelector('th') &&
+        tbodySiswa?.querySelector('tr > td:nth-child(3)');
+    const adaGuruEx = diTabGuruX && theadGuru?.querySelector('th') &&
+        tbodyGuru?.querySelector('tr > td:nth-child(3)');
 
     if (!adaSiswaEx && !adaGuruEx) {
         showAlert('error', 'Tidak ada data untuk diekspor. Klik Tampilkan terlebih dahulu.');
@@ -1129,7 +1133,7 @@ async function exportRekapBulananExcel() {
             XLSX.utils.book_append_sheet(wb, wsGuru, 'Rekap Guru');
         }
 
-        const namaFile = 'Rekap_Bulanan_' + (kelas ? kelas + '_' : '') + namaBulan + '_' + tahun + '.xlsx';
+        const namaFile = 'Rekap_Bulanan_' + (diTabGuruX ? 'Guru_' : 'Siswa_') + (kelas ? kelas + '_' : '') + namaBulan + '_' + tahun + '.xlsx';
         XLSX.writeFile(wb, namaFile);
         btn.disabled = false;
         btn.innerHTML = originalContent;

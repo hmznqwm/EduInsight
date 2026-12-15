@@ -10,7 +10,7 @@
             <div class="flex flex-col md:flex-row gap-4 mb-6 bg-gray-50 p-4 rounded-lg border border-gray-200">
                 <div class="flex-1">
                     <label class="block text-xs font-bold text-gray-700 mb-1">Kelas Asal (Sekarang)</label>
-                    <select id="promoKelasAsal" onchange="onPromoFilterChange()" class="w-full p-2 border border-gray-300 rounded-lg text-sm focus:ring-[#5b7aaa] font-bold text-gray-700">
+                    <select id="promoKelasAsal" onchange="onPromoFilterChange()" class="w-full p-2 border border-gray-300 rounded-lg text-sm focus:ring-[#4a7456] font-bold text-gray-700">
                         <option value=""> Pilih Kelas </option>
                         </select>
                 </div>
@@ -19,22 +19,22 @@
                 </div>
                 <div class="flex-1">
                     <label class="block text-xs font-bold text-gray-700 mb-1">Naik Ke Kelas (Tujuan)</label>
-                    <select id="promoKelasTujuan" onchange="onPromoFilterChange()" class="w-full p-2 border border-gray-300 rounded-lg text-sm focus:ring-[#5b7aaa] font-bold text-[#0f1d35]">
+                    <select id="promoKelasTujuan" onchange="onPromoFilterChange()" class="w-full p-2 border border-gray-300 rounded-lg text-sm focus:ring-[#4a7456] font-bold text-[#272727]">
                         <option value=""> Pilih Tujuan </option>
-                        <option value="LULUS" class="font-bold text-[#1b2a4a]">LULUS (Alumni)</option>
+                        <option value="LULUS" class="font-bold text-[#434343]">LULUS (Alumni)</option>
                         </select>
                 </div>
                 <div class="hidden">
-                    <button onclick="loadSiswaUntukPromosi()" class="w-full md:w-auto bg-[#1b2a4a] text-white px-6 py-2 rounded-lg font-bold hover:bg-[#152238] transition shadow-md h-[38px]">
+                    <button onclick="loadSiswaUntukPromosi()" class="w-full md:w-auto bg-[#14532d] text-white px-6 py-2 rounded-lg font-bold hover:bg-[#123c25] transition shadow-md h-[38px]">
                         <i class="fas fa-users mr-2"></i> Load Siswa
                     </button>
                 </div>
             </div>
             <div id="container-promo-siswa" class="hidden">
-                <div class="flex justify-between items-center mb-2">
+                <div class="flex flex-wrap justify-between items-center gap-2 mb-2">
                     <h4 class="font-bold text-sm text-gray-700">Daftar Siswa</h4>
-                    <div class="text-xs space-x-2">
-                        <span class="inline-flex items-center"><span class="w-2 h-2 rounded-full bg-[#1b2a4a] mr-1"></span> Naik/Lulus</span>
+                    <div class="text-xs flex items-center gap-3">
+                        <span class="inline-flex items-center"><span class="w-2 h-2 rounded-full bg-[#14532d] mr-1"></span> Naik/Lulus</span>
                         <span class="inline-flex items-center"><span class="w-2 h-2 rounded-full bg-red-500 mr-1"></span> Tinggal Kelas</span>
                     </div>
                 </div>
@@ -60,7 +60,7 @@
                         - Siswa dengan status <b>"Tinggal Kelas"</b> akan tetap berada di <b>Kelas Asal</b>.
                     </div>
                 </div>
-                <button onclick="executePromotion()" id="btn-eksekusi-promo" class="w-full bg-[#1b2a4a] text-white py-3 rounded-xl font-bold hover:bg-[#152238] transition shadow-lg text-sm">
+                <button onclick="executePromotion()" id="btn-eksekusi-promo" class="w-full bg-[#14532d] text-white py-3 rounded-xl font-bold hover:bg-[#123c25] transition shadow-lg text-sm">
                     <i class="fas fa-check-double mr-2"></i> Simpan & Proses Kenaikan Kelas
                 </button>
             </div>

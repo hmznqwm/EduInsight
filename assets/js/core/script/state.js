@@ -55,12 +55,9 @@ let currentUser = null;
     refreshDateDisplays();
     setInterval(refreshDateDisplays, 30000);
 
-    // Tanggal hari ini berdasarkan WAKTU LOKAL (bukan UTC).
-    // toISOString() berbasis UTC sehingga di WIB (UTC+7) antara 00:00-06:59
-    // masih mengembalikan tanggal kemarin.
+    // Tanggal operasional sekolah menggunakan WIB, termasuk saat perangkat berada di zona lain.
     window.siakadTodayStr = function () {
-        const d = new Date();
-        return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+        return new Date(Date.now() + 7 * 60 * 60 * 1000).toISOString().slice(0, 10);
     };
 
     // Feedback audio untuk scan QR: 'success' (beep naik 2 nada),

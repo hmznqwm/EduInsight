@@ -16,7 +16,7 @@ function showModal(content, widthClass) {
     container.innerHTML = `
         <div style="position:fixed;inset:0;z-index:50;" onclick="closeModal()">
             <!-- Backdrop: elemen terpisah, hanya untuk background & blur -->
-            <div style="position:absolute;inset:0;background:rgba(17,24,39,.6);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);"></div>
+            <div style="position:absolute;inset:0;background:rgba(23,33,27,.6);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);"></div>
             <!-- Modal content: posisi di atas backdrop, tanpa backdrop-filter sendiri -->
             <div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:16px;" onclick="closeModal()">
                 <div class="relative w-full ${widthClass || 'max-w-4xl'} bg-white dark:bg-gray-850 rounded-2xl shadow-2xl animate-fade-in flex flex-col" style="max-height:90vh;overflow-y:auto" onclick="event.stopPropagation()">
@@ -32,10 +32,10 @@ function _esc(v) {
     if (v === null || v === undefined) return '-';
     const s = String(v).trim();
     return s === '' ? '-' : s
-        .replace(/&/g, '&')
-        .replace(/</g, '<')
-        .replace(/>/g, '>')
-        .replace(/"/g, '"')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
         .replace(/'/g, '&#039;');
 }
 function _modalRow(label, value) {
@@ -58,20 +58,26 @@ function _modalSection(icon, title, bodyRows) {
 // ---------- Detail Alumni ----------
 function getRoleBadgeInfo(role) {
     const map = {
-        guru:      { label: 'Guru Pengajar',              color: 'bg-[#d0d8e8] text-[#152238]' },
-        walikelas: { label: 'Wali Kelas',                 color: 'bg-[#d0d8e8] text-[#152238]' },
-        kepsek:    { label: 'Kepala Madrasah',             color: 'bg-purple-100 text-purple-700' },
-        wakel:     { label: 'Wakil Kepala Madrasah',       color: 'bg-[#d0d8e8] text-[#152238]' },
-        pencatat:  { label: 'Pencatat Barang & Prestasi', color: 'bg-amber-100 text-amber-700' },
-        bendahara: { label: 'Bendahara',                  color: 'bg-[#d0d8e8] text-[#152238]' },
-        admin:     { label: 'Admin',                      color: 'bg-rose-100 text-rose-700' },
-        siswa:     { label: 'Siswa',                      color: 'bg-green-100 text-green-700' },
-        alumni:    { label: 'Alumni',                     color: 'bg-teal-100 text-teal-700' }
+        guru:       { label: 'Guru',                  color: 'bg-[#d4e4d7] text-[#313131]' },
+        walikelas:  { label: 'Wali Kelas',            color: 'bg-[#d4e4d7] text-[#313131]' },
+        kepsek:     { label: 'Kepala Sekolah',        color: 'bg-purple-100 text-purple-700' },
+        wakel:      { label: 'Wakil Kepala Sekolah',  color: 'bg-[#d4e4d7] text-[#313131]' },
+        sekretaris: { label: 'Sekretaris',            color: 'bg-sky-100 text-sky-700' },
+        inventaris: { label: 'Inventaris & Prestasi', color: 'bg-amber-100 text-amber-700' },
+        pencatat:   { label: 'Inventaris & Prestasi', color: 'bg-amber-100 text-amber-700' },
+        bendahara:  { label: 'Bendahara',             color: 'bg-[#d4e4d7] text-[#313131]' },
+        admin:      { label: 'Admin',                 color: 'bg-rose-100 text-rose-700' },
+        siswa:      { label: 'Siswa',                 color: 'bg-green-100 text-green-700' },
+        alumni:     { label: 'Alumni',                color: 'bg-teal-100 text-teal-700' }
     };
     return map[role] || { label: role || '-', color: 'bg-gray-100 text-gray-600' };
 }
 function safeJsonAttr(obj) {
-    return JSON.stringify(obj).replace(/'/g, '&#39;').replace(/</g, '&lt;');
+    return JSON.stringify(obj)
+        .replace(/&/g, '&amp;')
+        .replace(/'/g, '&#39;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;');
 }
 
 // ---------- Combobox mapel (mengambang di <body>, tidak ikut kepotong scroll) ----------
@@ -116,7 +122,7 @@ function setupMapelCombobox(input, getOptions) {
         if (!dropdown) {
             dropdown = document.createElement('div');
             dropdown.className = 'mapel-dropdown-list';
-            dropdown.style.cssText = 'position:fixed;background:#fff;border:1px solid #e5e7eb;border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,0.18);max-height:180px;overflow-y:auto;z-index:10000;';
+            dropdown.style.cssText = 'position:fixed;background:#fff;border:1px solid #e6eae7;border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,0.18);max-height:180px;overflow-y:auto;z-index:10000;';
             document.body.appendChild(dropdown);
             window.addEventListener('scroll', onScrollOrResize, true);
             window.addEventListener('resize', onScrollOrResize, true);
@@ -127,10 +133,11 @@ function setupMapelCombobox(input, getOptions) {
             dropdown.innerHTML = '<div class="px-3 py-2 text-xs text-gray-400">Tidak ada mapel cocok — lanjut ketik untuk buat mapel baru</div>';
         } else {
             dropdown.innerHTML = filtered.map(m => {
+                const safeM = escapeHtml(m);
                 const label = q
-                    ? m.replace(new RegExp(`(${q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')})`, 'ig'), '<strong class="text-[#1b2a4a]">$1</strong>')
-                    : m;
-                return `<div class="mapel-dd-item px-3 py-2 text-xs text-gray-700 cursor-pointer hover:bg-[#e8ecf4]" data-nama="${m.replace(/"/g, '&quot;')}">${label}</div>`;
+                    ? safeM.replace(new RegExp(`(${q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')})`, 'ig'), '<strong class="text-[#434343]">$1</strong>')
+                    : safeM;
+                return `<div class="mapel-dd-item px-3 py-2 text-xs text-gray-700 cursor-pointer hover:bg-[#e8f1e9]" data-nama="${safeM}">${label}</div>`;
             }).join('');
             dropdown.querySelectorAll('.mapel-dd-item').forEach(item => {
                 item.addEventListener('mousedown', (e) => {

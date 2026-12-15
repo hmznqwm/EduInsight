@@ -39,21 +39,19 @@ async function sikasRenderRiwayat() {
   const statsContainer = document.getElementById('sikas-riwayat-stats');
   if (statsContainer) {
     statsContainer.innerHTML = `
-      <span class="inline-flex items-center gap-2 bg-[#e8ecf4] border border-[#d0d8e8] rounded-full px-3.5 py-1.5 text-[11px]">
-        <i class="fas fa-receipt text-[#1b2a4a] text-[10px]"></i>
-        <b class="text-base text-[#152238] leading-none">${totalTrxCount}</b>
-        <span class="font-bold text-[#1b2a4a] uppercase tracking-wider text-[10px]">Transaksi</span>
-      </span>
-      <span class="inline-flex items-center gap-2 bg-emerald-50 border border-emerald-200 rounded-full px-3.5 py-1.5 text-[11px]">
-        <i class="fas fa-wallet text-emerald-600 text-[10px]"></i>
-        <b class="text-base text-emerald-700 leading-none">${sikasRupiah(totalIncome)}</b>
-        <span class="font-bold text-emerald-600 uppercase tracking-wider text-[10px]">Pemasukan</span>
-      </span>
-      <span class="inline-flex items-center gap-2 bg-amber-50 border border-amber-200 rounded-full px-3.5 py-1.5 text-[11px]">
-        <i class="fas fa-calendar-check text-amber-600 text-[10px]"></i>
-        <b class="text-base text-amber-700 leading-none">${todayTrx.length} (${sikasRupiah(todayIncome)})</b>
-        <span class="font-bold text-amber-600 uppercase tracking-wider text-[10px]">Hari Ini</span>
-      </span>
+      <div class="summary-metric" data-tone="info">
+        <span class="summary-label"><i class="fas fa-receipt" aria-hidden="true"></i><span>Transaksi</span></span>
+        <strong class="summary-value">${totalTrxCount}</strong>
+      </div>
+      <div class="summary-metric" data-tone="positive">
+        <span class="summary-label"><i class="fas fa-wallet" aria-hidden="true"></i><span>Pemasukan</span></span>
+        <strong class="summary-value">${sikasRupiah(totalIncome)}</strong>
+      </div>
+      <div class="summary-metric" data-tone="pending">
+        <span class="summary-label"><i class="fas fa-calendar-day" aria-hidden="true"></i><span>Hari Ini</span></span>
+        <strong class="summary-value">${sikasRupiah(todayIncome)}</strong>
+        <span class="summary-note">${todayTrx.length} transaksi</span>
+      </div>
     `;
   }
   
@@ -123,11 +121,11 @@ function sikasRenderRiwayatPage() {
     let methodBadge = '';
     const mStr = String(t.MetodeBayar || 'Tunai').toLowerCase();
     if (mStr === 'tunai') {
-      methodBadge = '<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-[#e8ecf4] text-[#152238] border border-[#d0d8e8]"><i class="fas fa-money-bill-wave text-[10px] text-[#1b2a4a]"></i>Tunai</span>';
+      methodBadge = '<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-[#e8f1e9] text-[#313131] border border-[#d4e4d7]"><i class="fas fa-money-bill-wave text-[10px] text-[#434343]"></i>Tunai</span>';
     } else if (mStr === 'transfer') {
-      methodBadge = '<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-[#e8ecf4] text-[#152238] border border-[#d0d8e8]"><i class="fas fa-credit-card text-[10px] text-[#1b2a4a]"></i>Transfer</span>';
+      methodBadge = '<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-[#e8f1e9] text-[#313131] border border-[#d4e4d7]"><i class="fas fa-credit-card text-[10px] text-[#434343]"></i>Transfer</span>';
     } else { // QRIS
-      methodBadge = '<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-[#e8ecf4] text-[#152238] border border-[#d0d8e8]"><i class="fas fa-qrcode text-[10px] text-[#1b2a4a]"></i>QRIS</span>';
+      methodBadge = '<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-[#e8f1e9] text-[#313131] border border-[#d4e4d7]"><i class="fas fa-qrcode text-[10px] text-[#434343]"></i>QRIS</span>';
     }
 
     const rowId = String(t.ID);
@@ -139,21 +137,21 @@ function sikasRenderRiwayatPage() {
     // makanya tiap <td> di bawah diberi atribut data-label. Hapus data di HP
     // dilakukan lewat tekan-tahan baris (sama seperti Data Siswa), lalu tombol
     // "Hapus" massal yang muncul di header.
-    rows += '<tr class="hover:bg-[#f4f6fb]/50 transition-colors select-row-target ' + (isSelected ? 'bg-blue-50/60 selected-row border-l-4 border-l-[#1b2a4a]' : 'border-l-4 border-l-transparent') + '" data-id="' + rowId + '" data-type="riwayat">' +
-      '<td class="p-3 text-center riwayat-col-checkbox"><input type="checkbox" class="riwayat-check w-3.5 h-3.5 rounded border-gray-300 cursor-pointer accent-[#1b2a4a]" value="' + rowId + '" ' + (isSelected ? 'checked' : '') + ' onchange="sikasToggleRiwayatRow(\'' + rowId + '\', this.checked)" autocomplete="off"></td>' +
-      '<td class="p-4 text-[#5b7aaa]" data-label="Tanggal">' + sikasDate(t.Tanggal) + '</td>' +
-      '<td class="p-4 font-semibold text-[#1b2a4a]" data-label="Siswa">' + namaTampil + alumniTag + '</td>' +
-      '<td class="p-4 text-[#3d5478]" data-label="Kategori">' + (t.Kategori || '-') + '</td>' +
-      '<td class="p-4 font-bold text-[#152238]" data-label="Nominal">' + sikasRupiah(t.Nominal) + '</td>' +
+    rows += '<tr class="hover:bg-[#f5faf7]/50 transition-colors select-row-target ' + (isSelected ? 'bg-blue-50/60 selected-row' : '') + '" tabindex="0" data-id="' + rowId + '" data-type="riwayat">' +
+      '<td class="p-3 text-center riwayat-col-checkbox"><input type="checkbox" hidden tabindex="-1" class="riwayat-check w-3.5 h-3.5 rounded border-gray-300 cursor-pointer accent-[#14532d]" value="' + rowId + '" ' + (isSelected ? 'checked' : '') + ' onchange="sikasToggleRiwayatRow(\'' + rowId + '\', this.checked)" autocomplete="off"></td>' +
+      '<td class="p-4 text-[#696969]" data-label="Tanggal">' + sikasDate(t.Tanggal) + '</td>' +
+      '<td class="p-4 font-semibold text-[#434343]" data-label="Siswa">' + namaTampil + alumniTag + '</td>' +
+      '<td class="p-4 text-[#636363]" data-label="Kategori">' + (t.Kategori || '-') + '</td>' +
+      '<td class="p-4 font-bold text-[#313131]" data-label="Nominal">' + sikasRupiah(t.Nominal) + '</td>' +
       '<td class="p-4 riwayat-col-metode" data-label="Metode">' + methodBadge + '</td>' +
-      '<td class="p-4 riwayat-col-resi text-[#5b7aaa] font-mono text-xs" data-label="Resi">' + (t.NomorResi || '-') + '</td>' +
+      '<td class="p-4 riwayat-col-resi text-[#696969] font-mono text-xs" data-label="Resi">' + (t.NomorResi || '-') + '</td>' +
       '<td class="p-4 text-center whitespace-nowrap riwayat-col-aksi" data-label="Cetak">' +
-        '<button onclick="sikasCetakResi(\'' + t.NomorResi + '\')" class="p-1.5 rounded-lg hover:bg-[#e8ecf4] text-[#1b2a4a] transition-colors text-sm inline-flex items-center justify-center w-7 h-7" title="Cetak"><i class="fas fa-print"></i></button>' +
+        '<button onclick="sikasCetakResi(\'' + t.NomorResi + '\')" class="p-1.5 rounded-lg hover:bg-[#e8f1e9] text-[#434343] transition-colors text-sm inline-flex items-center justify-center w-7 h-7" title="Cetak"><i class="fas fa-print"></i></button>' +
       '</td>' +
       '</tr>';
   });
   
-  tbody.innerHTML = rows || '<tr class="riwayat-empty-row"><td colspan="8" class="p-8 text-center text-[#8fa3c0] text-sm">Belum ada transaksi.</td></tr>';
+  tbody.innerHTML = rows || '<tr class="riwayat-empty-row"><td colspan="8" class="p-8 text-center text-[#aeaeae] text-sm">Belum ada transaksi.</td></tr>';
   sikasUpdateRiwayatSelectAllHeader();
   
   // Update Pagination Info
@@ -213,20 +211,18 @@ function sikasUpdateRiwayatRowHighlight(id, checked) {
   if (cb) cb.checked = checked;
   const tr = cb ? cb.closest('tr') : document.querySelector('.select-row-target[data-type="riwayat"][data-id="' + id + '"]');
   if (!tr) return;
+  tr.setAttribute('aria-selected', String(checked));
   if (checked) {
-    tr.classList.add('bg-blue-50/60', 'selected-row', 'border-l-4', 'border-l-[#1b2a4a]');
-    tr.classList.remove('border-l-transparent');
+    tr.classList.add('bg-blue-50/60', 'selected-row');
   } else {
-    tr.classList.remove('bg-blue-50/60', 'selected-row', 'border-l-4', 'border-l-[#1b2a4a]');
-    tr.classList.add('border-l-transparent');
+    tr.classList.remove('bg-blue-50/60', 'selected-row');
   }
 }
 
 function sikasUpdateRiwayatSelectAllHeader() {
   const rows = document.querySelectorAll('.riwayat-check');
   const header = document.getElementById('checkAllRiwayat');
-  if (!header) return;
-  header.checked = rows.length > 0 && Array.from(rows).every(function (cb) { return cb.checked; });
+  syncSelectAllIndicator(header, rows);
 }
 
 function sikasUpdateRiwayatBulkUI() {
@@ -249,6 +245,7 @@ function sikasToggleSelectAllRiwayat(source) {
     else _sikasSelectedRiwayat.delete(String(cb.value));
     sikasUpdateRiwayatRowHighlight(cb.value, source.checked);
   });
+  sikasUpdateRiwayatSelectAllHeader();
   sikasUpdateRiwayatBulkUI();
 }
 
@@ -278,7 +275,7 @@ async function sikasBulkDeleteRiwayat() {
       confirmButtonText: 'Ya, Hapus Semua',
       cancelButtonText: 'Batal',
       confirmButtonColor: '#dc2626',
-      cancelButtonColor: '#3d5478',
+      cancelButtonColor: '#496c54',
       reverseButtons: true
     });
     if (!r.isConfirmed) return;

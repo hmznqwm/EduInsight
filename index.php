@@ -6,13 +6,19 @@ require_once __DIR__ . '/includes/api/helpers.php';
 // Verifikasi token sesi dari cookie untuk perlindungan server-side
 $token = $_COOKIE['siakad_token'] ?? '';
 $sess = verifyToken($pdo, $token);
+if ($token !== '' && !$sess) {
+    clearAuthCookie();
+}
 $isLoggedIn = !empty($sess);
 $userRole = $sess['role'] ?? '';
 ?>
 <!DOCTYPE html>
 <html lang="id">
 <?php include __DIR__ . '/views/layout/head.php'; ?>
-<body class="bg-gray-50 font-sans antialiased text-gray-800 selection:bg-[#1b2a4a] selection:text-white overflow-x-hidden">
+<body class="bg-gray-50 font-sans antialiased text-gray-800 selection:bg-[#14532d] selection:text-white overflow-x-hidden">
+<?php if (!$isLoggedIn): ?>
+<?php include __DIR__ . '/views/public-analytics.php'; ?>
+<?php endif; ?>
 <?php include __DIR__ . '/views/login.php'; ?>
 <?php if ($isLoggedIn): ?>
 <?php include __DIR__ . '/views/layout/shell-open.php'; ?>
@@ -36,11 +42,17 @@ $userRole = $sess['role'] ?? '';
 <?php include __DIR__ . '/views/pages/scan-absensi.php'; ?>
 <?php include __DIR__ . '/views/pages/scanner-guru.php'; ?>
 <?php include __DIR__ . '/views/pages/kartu-siswa.php'; ?>
+<?php include __DIR__ . '/views/pages/kartu-absensi.php'; ?>
 <?php include __DIR__ . '/views/pages/jadwal-siswa.php'; ?>
 <?php include __DIR__ . '/views/pages/nilai-siswa.php'; ?>
 <?php include __DIR__ . '/views/pages/perizinan-siswa.php'; ?>
 <?php include __DIR__ . '/views/pages/perizinan-siswa-guru.php'; ?>
+<?php include __DIR__ . '/views/pages/pengaturan.php'; ?>
+<?php include __DIR__ . '/views/pages/notifikasi.php'; ?>
+<?php include __DIR__ . '/views/pages/kirim-pesan.php'; ?>
 <?php include __DIR__ . '/views/pages/perizinan-guru.php'; ?>
+<?php include __DIR__ . '/views/pages/statistika.php'; ?>
+<?php include __DIR__ . '/views/pages/e-journal.php'; ?>
 <?php include __DIR__ . '/views/layout/shell-close.php'; ?>
 <?php include __DIR__ . '/views/modals/ganti-password.php'; ?>
 <?php endif; ?>

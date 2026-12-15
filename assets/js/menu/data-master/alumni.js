@@ -17,7 +17,7 @@ function loadDataAlumni() {
         let options = '<option value="">Semua Tahun Lulus</option>';
         if (dataTahun && dataTahun.length > 0) {
             dataTahun.forEach(tahun => {
-                options += `<option value="${tahun}">${tahun}</option>`;
+                options += `<option value="${escapeHtml(tahun)}">${escapeHtml(tahun)}</option>`;
             });
         }
         dropdown.innerHTML = options;
@@ -40,11 +40,11 @@ function loadDataAlumni() {
             tableState.alumni.fullData = result.data;
             processTableData('alumni');
         } else {
-            document.getElementById('tbody-alumni').innerHTML = `<tr><td colspan="8" class="p-8 text-center text-red-500"><i class="fas fa-exclamation-circle mr-2"></i>${result.message || 'Gagal memuat data alumni.'}</td></tr>`;
+            document.getElementById('tbody-alumni').innerHTML = `<tr><td colspan="8" class="p-8 text-center text-red-500"><i class="fas fa-exclamation-circle mr-2"></i>${escapeHtml(result.message || 'Gagal memuat data alumni.')}</td></tr>`;
             showAlert('error', result.message);
         }
     }).withFailureHandler(err => {
-        document.getElementById('tbody-alumni').innerHTML = `<tr><td colspan="8" class="p-8 text-center text-red-500"><i class="fas fa-exclamation-circle mr-2"></i>Gagal memuat data: ${err && err.message ? err.message : 'terjadi kesalahan'}</td></tr>`;
+        document.getElementById('tbody-alumni').innerHTML = `<tr><td colspan="8" class="p-8 text-center text-red-500"><i class="fas fa-exclamation-circle mr-2"></i>Gagal memuat data: ${escapeHtml(err && err.message ? err.message : 'terjadi kesalahan')}</td></tr>`;
         console.error('loadDataAlumni error:', err);
     }).getAlumniList();
 }
@@ -56,32 +56,33 @@ function renderAlumniRows(data, startIdx) {
     }
     tbody.innerHTML = data.map((alumni, i) => {
         const isSelected = selectedAlumniIds.has(String(alumni.nisn));
+        const nisnEsc = escapeHtml(alumni.nisn);
         return `
-    <tr class="hover:bg-gray-50 transition border-b border-gray-50 group select-row-target ${isSelected ? 'bg-blue-50/60 selected-row border-l-4 border-l-[#1b2a4a]' : 'border-l-4 border-l-transparent'}" data-id="${alumni.nisn}" data-type="alumni">
+    <tr class="hover:bg-gray-50 transition border-b border-gray-50 group select-row-target ${isSelected ? 'bg-blue-50/60 selected-row' : ''}" tabindex="0" data-id="${nisnEsc}" data-type="alumni">
         <td class="p-1.5 md:p-3 text-center hidden md:table-cell">
-            <input type="checkbox" class="chk-alumni w-3.5 h-3.5 rounded border-gray-300 cursor-pointer accent-[#1b2a4a]" value="${alumni.nisn}" ${isSelected ? 'checked' : ''} onchange="toggleAlumniRow('${alumni.nisn}', this.checked)">
+            <input type="checkbox" hidden tabindex="-1" class="chk-alumni w-3.5 h-3.5 rounded border-gray-300 cursor-pointer accent-[#14532d]" value="${nisnEsc}" ${isSelected ? 'checked' : ''} onchange="toggleAlumniRow(this.value, this.checked)">
         </td>
         <td class="p-1.5 md:p-3 text-center text-gray-500 text-[10px] md:text-sm">${startIdx + i + 1}</td>
         <td class="p-1.5 md:p-3">
             <div class="flex items-center">
                 <div class="relative mr-3 shrink-0 avatar-badge-slot">
-                    <div class="w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold transition-colors duration-150 ${isSelected ? 'bg-[#1b2a4a] text-white' : 'bg-[#d0d8e8] text-[#1b2a4a]'}" data-initial="${(alumni.nama || '-').charAt(0)}">
-                        ${isSelected ? '<i class="fas fa-check text-[11px]"></i>' : (alumni.nama || '-').charAt(0)}
+                    <div class="w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold transition-colors duration-150 ${isSelected ? 'bg-[#14532d] text-white' : 'bg-[#d4e4d7] text-[#434343]'}" data-initial="${escapeHtml((alumni.nama || '-').charAt(0))}">
+                        ${isSelected ? '<i class="fas fa-check text-[11px]"></i>' : escapeHtml((alumni.nama || '-').charAt(0))}
                     </div>
                 </div>
                 <div class="min-w-0">
-                    <div class="font-bold text-xs md:text-sm text-gray-900 truncate">${alumni.nama}</div>
-                    <div class="text-[10px] text-gray-400 md:hidden font-mono mt-0.5">${alumni.nisn}</div>
+                    <div class="font-bold text-xs md:text-sm text-gray-900 truncate">${escapeHtml(alumni.nama)}</div>
+                    <div class="text-[10px] text-gray-400 md:hidden font-mono mt-0.5">${nisnEsc}</div>
                 </div>
             </div>
         </td>
-        <td class="p-1.5 md:p-3 hidden md:table-cell text-sm text-gray-600 font-mono">${alumni.nisn}</td>
-        <td class="p-1.5 md:p-3 hidden sm:table-cell"><span class="px-2 py-1 bg-[#e8ecf4] text-[#152238] rounded text-xs font-bold">${alumni.kelasTerakhir}</span></td>
-        <td class="p-1.5 md:p-3 text-center"><span class="px-2 py-1 bg-[#e8ecf4] text-[#152238] rounded text-xs font-bold">${alumni.tahunLulus}</span></td>
-        <td class="p-1.5 md:p-3 hidden lg:table-cell text-sm text-gray-600">${alumni.kontak}</td>
+        <td class="p-1.5 md:p-3 hidden md:table-cell text-sm text-gray-600 font-mono">${nisnEsc}</td>
+        <td class="p-1.5 md:p-3 hidden sm:table-cell"><span class="px-2 py-1 bg-[#e8f1e9] text-[#313131] rounded text-xs font-bold">${escapeHtml(alumni.kelasTerakhir)}</span></td>
+        <td class="p-1.5 md:p-3 text-center"><span class="px-2 py-1 bg-[#e8f1e9] text-[#313131] rounded text-xs font-bold">${escapeHtml(alumni.tahunLulus)}</span></td>
+        <td class="p-1.5 md:p-3 hidden lg:table-cell text-sm text-gray-600">${escapeHtml(alumni.kontak)}</td>
         <td class="p-1.5 md:p-3 text-center">
             <div class="flex justify-center space-x-2 opacity-80 group-hover:opacity-100">
-                <button onclick="viewAlumniDetail('${alumni.nisn}')" class="btn-aksi-tabel aksi-lihat text-[10px] md:text-xs" title="Lihat Detail"><i class="fas fa-eye"></i></button>
+                <button data-nisn="${nisnEsc}" onclick="viewAlumniDetail(this.dataset.nisn)" class="btn-aksi-tabel aksi-lihat text-[10px] md:text-xs" title="Lihat Detail"><i class="fas fa-eye"></i></button>
             </div>
         </td>
     </tr>`}).join('');
@@ -94,7 +95,7 @@ function deleteAlumniConfirm(nisn, nama) {
         icon: 'warning',
         showCancelButton: true,
         confirmButtonColor: '#EF4444',
-        cancelButtonColor: '#3d5478',
+        cancelButtonColor: '#496c54',
         confirmButtonText: 'Ya, Hapus!',
         cancelButtonText: 'Batal',
         reverseButtons: true
@@ -140,15 +141,15 @@ function viewAlumniDetail(nisn) {
                         ? '<span class="bg-emerald-100 text-emerald-700 px-2 py-0.5 rounded-full text-[10px] font-bold">Lunas</span>'
                         : (st === 'belum bayar' || st === 'belum' || st === 'menunggu'
                             ? '<span class="bg-amber-100 text-amber-700 px-2 py-0.5 rounded-full text-[10px] font-bold">Belum</span>'
-                            : '<span class="bg-gray-100 text-gray-600 px-2 py-0.5 rounded-full text-[10px] font-bold">' + (b.status || '-') + '</span>');
-                    return '<tr class="border-b border-gray-50 dark:border-gray-700"><td class="px-3 py-2 text-gray-600 dark:text-gray-400 text-xs">' + (b.bulan || '-') + '</td><td class="px-3 py-2 text-gray-600 dark:text-gray-400 text-xs">' + (b.jenis || '-') + '</td><td class="px-3 py-2 text-right font-bold text-gray-800 dark:text-gray-300 text-xs">' + 'Rp ' + Number(b.nominal || 0).toLocaleString('id-ID') + '</td><td class="px-3 py-2 text-center">' + badge + '</td></tr>';
+                            : '<span class="bg-gray-100 text-gray-600 px-2 py-0.5 rounded-full text-[10px] font-bold">' + escapeHtml(b.status || '-') + '</span>');
+                    return '<tr class="border-b border-gray-50 dark:border-gray-700"><td class="px-3 py-2 text-gray-600 dark:text-gray-400 text-xs">' + escapeHtml(b.bulan || '-') + '</td><td class="px-3 py-2 text-gray-600 dark:text-gray-400 text-xs">' + escapeHtml(b.jenis || '-') + '</td><td class="px-3 py-2 text-right font-bold text-gray-800 dark:text-gray-300 text-xs">' + 'Rp ' + Number(b.nominal || 0).toLocaleString('id-ID') + '</td><td class="px-3 py-2 text-center">' + badge + '</td></tr>';
                 }).join('')
-                : '<tr><td colspan="4" class="py-8 text-center text-[#8fa3c0] dark:text-gray-600 text-xs">Tidak ada tagihan</td></tr>';
+                : '<tr><td colspan="4" class="py-8 text-center text-[#aeaeae] dark:text-gray-600 text-xs">Tidak ada tagihan</td></tr>';
             const pays = (d.pembayaran || []).length
                 ? d.pembayaran.map(function(p) {
-                    return '<tr class="border-b border-gray-50 dark:border-gray-700"><td class="px-3 py-2 text-gray-600 dark:text-gray-400 text-xs">' + (p.tanggal || '-') + '</td><td class="px-3 py-2 text-gray-600 dark:text-gray-400 text-xs">' + (p.metode || '-') + '</td><td class="px-3 py-2 text-right font-bold text-emerald-600 text-xs">' + 'Rp ' + Number(p.nominal || 0).toLocaleString('id-ID') + '</td><td class="px-3 py-2 text-gray-400 dark:text-gray-500 text-[10px] font-mono">' + (p.resi || '-') + '</td></tr>';
+                    return '<tr class="border-b border-gray-50 dark:border-gray-700"><td class="px-3 py-2 text-gray-600 dark:text-gray-400 text-xs">' + escapeHtml(p.tanggal || '-') + '</td><td class="px-3 py-2 text-gray-600 dark:text-gray-400 text-xs">' + escapeHtml(p.metode || '-') + '</td><td class="px-3 py-2 text-right font-bold text-emerald-600 text-xs">' + 'Rp ' + Number(p.nominal || 0).toLocaleString('id-ID') + '</td><td class="px-3 py-2 text-gray-400 dark:text-gray-500 text-[10px] font-mono">' + escapeHtml(p.resi || '-') + '</td></tr>';
                 }).join('')
-                : '<tr><td colspan="4" class="py-8 text-center text-[#8fa3c0] dark:text-gray-600 text-xs">Belum ada pembayaran</td></tr>';
+                : '<tr><td colspan="4" class="py-8 text-center text-[#aeaeae] dark:text-gray-600 text-xs">Belum ada pembayaran</td></tr>';
             const financeSection = (d.tagihan && d.tagihan.length) || (d.pembayaran && d.pembayaran.length) ? `
                 ${_modalSection('fa-file-invoice-dollar', 'Tagihan SPP', `
                     <div class="border border-gray-100 dark:border-gray-700 rounded-lg overflow-hidden">
@@ -175,7 +176,7 @@ function viewAlumniDetail(nisn) {
                 `)}
             ` : '';
             showModal(`
-                <div class="bg-gradient-to-r from-[#1b2a4a] to-[#152238] px-5 py-3 text-white flex justify-between items-center shrink-0">
+                <div class="bg-gradient-to-r from-[#14532d] to-[#123c25] px-5 py-3 text-white flex justify-between items-center shrink-0">
                         <div class="flex gap-3 items-center">
                             <div class="w-10 h-10 bg-white/20 backdrop-blur-sm rounded-full flex items-center justify-center text-sm font-bold border-2 border-white/30 shadow-inner">
                                 ${(d.nama || '-').charAt(0)}

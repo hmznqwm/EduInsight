@@ -15,13 +15,13 @@ async function sikasRenderPengaturan() {
   let rows = '';
   list.forEach(function (m) {
     rows += '<tr>' +
-      '<td class="px-3 py-2 font-semibold text-[#1b2a4a] truncate max-w-[160px]">' + (m.NamaTagihan || '-') + '</td>' +
-      '<td class="px-3 py-2 text-[#5b7aaa] whitespace-nowrap">' + (m.TipeTagihan || '-') + '</td>' +
-      '<td class="px-3 py-2 text-right font-bold text-[#1b2a4a] whitespace-nowrap">' + sikasRupiah(m.NominalDefault) + '</td>' +
-      '<td class="px-3 py-2 text-center whitespace-nowrap"><button onclick="sikasEditMaster(\'' + m.ID + '\')" class="text-[#1b2a4a] hover:text-[#0f1d35] text-xs font-bold mr-2"><i class="fas fa-edit"></i></button><button onclick="sikasDeleteMaster(\'' + m.ID + '\')" class="text-red-500 hover:text-red-700 text-xs font-bold"><i class="fas fa-trash"></i></button></td>' +
+      '<td class="px-3 py-2 font-semibold text-[#434343] truncate max-w-[160px]">' + (m.NamaTagihan || '-') + '</td>' +
+      '<td class="px-3 py-2 text-[#696969] whitespace-nowrap">' + (m.TipeTagihan || '-') + '</td>' +
+      '<td class="px-3 py-2 text-right font-bold text-[#434343] whitespace-nowrap">' + sikasRupiah(m.NominalDefault) + '</td>' +
+      '<td class="px-3 py-2 text-center whitespace-nowrap"><button onclick="sikasEditMaster(\'' + m.ID + '\')" class="text-[#434343] hover:text-[#272727] text-xs font-bold mr-2"><i class="fas fa-edit"></i></button><button onclick="sikasDeleteMaster(\'' + m.ID + '\')" class="text-red-500 hover:text-red-700 text-xs font-bold"><i class="fas fa-trash"></i></button></td>' +
       '</tr>';
   });
-  tbody.innerHTML = rows || '<tr><td colspan="4" class="text-center py-8 text-[#8fa3c0] italic text-xs">Belum ada master tagihan.</td></tr>';
+  tbody.innerHTML = rows || '<tr><td colspan="4" class="text-center py-8 text-[#aeaeae] italic text-xs">Belum ada master tagihan.</td></tr>';
 
   const input = document.getElementById('sikas-bulk-target-input');
   const targetSel = document.getElementById('sikas-bulk-target');
@@ -43,13 +43,13 @@ function sikasBulkTargetShow() {
   const dd = document.getElementById('sikas-bulk-target-dd');
   if (!input || !dd) return;
   const q = (input.value || '').toLowerCase();
-  let html = '<div class="px-3 py-2 hover:bg-[#e8ecf4] cursor-pointer flex items-center gap-2 border-b border-gray-50" onclick="sikasBulkTargetPick(\'\', \'Semua Siswa (Aktif)\')">' +
-    '<i class="fas fa-users text-xs text-[#1b2a4a]"></i><span class="text-xs font-bold text-[#1b2a4a]">Semua Siswa (Aktif)</span></div>';
+  let html = '<div class="px-3 py-2 hover:bg-[#e8f1e9] cursor-pointer flex items-center gap-2 border-b border-gray-50" onclick="sikasBulkTargetPick(\'\', \'Semua Siswa (Aktif)\')">' +
+    '<i class="fas fa-users text-xs text-[#434343]"></i><span class="text-xs font-bold text-[#434343]">Semua Siswa (Aktif)</span></div>';
   sikasStudents.forEach(function (s) {
     if (q && (s.nama + ' ' + s.kelas + ' ' + s.nisn).toLowerCase().indexOf(q) === -1) return;
-    html += '<div class="px-3 py-2 hover:bg-[#e8ecf4] cursor-pointer flex items-center gap-2 border-b border-gray-50" onclick="sikasBulkTargetPick(\'' + s.id + '\', \'' + String(s.nama).replace(/'/g, "\\'") + '\')">' +
-      '<div class="w-6 h-6 rounded-full bg-[#d0d8e8] text-[#152238] flex items-center justify-center text-[10px] font-bold shrink-0">' + s.initial + '</div>' +
-      '<span class="text-xs font-semibold text-[#152238] truncate">' + s.nama + ' (' + s.kelas + ')</span></div>';
+    html += '<div class="px-3 py-2 hover:bg-[#e8f1e9] cursor-pointer flex items-center gap-2 border-b border-gray-50" onclick="sikasBulkTargetPick(\'' + s.id + '\', \'' + String(s.nama).replace(/'/g, "\\'") + '\')">' +
+      '<div class="w-6 h-6 rounded-full bg-[#d4e4d7] text-[#313131] flex items-center justify-center text-[10px] font-bold shrink-0">' + s.initial + '</div>' +
+      '<span class="text-xs font-semibold text-[#313131] truncate">' + s.nama + ' (' + s.kelas + ')</span></div>';
   });
   dd.innerHTML = html;
   dd.classList.remove('hidden');

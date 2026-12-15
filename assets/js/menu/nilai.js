@@ -75,7 +75,7 @@ let nilaiDataFull = [];
             if (searchNilaiParent) searchNilaiParent.classList.add('hidden');
         } else {
             if (thAksi) thAksi.style.display = '';
-            if (btnWrap) btnWrap.style.display = '';
+            if (btnWrap) btnWrap.style.display = ['admin', 'kepsek', 'guru', 'walikelas'].includes(currentUser?.role) ? '' : 'none';
             if (headingEl) headingEl.textContent = 'Nilai Siswa';
             if (descEl) descEl.textContent = 'Input dan kelola data nilai per mata pelajaran';
             if (filterKelasParent) filterKelasParent.classList.remove('hidden');
@@ -85,6 +85,21 @@ let nilaiDataFull = [];
             .withSuccessHandler(function(result) {
                 if (result && result.success) {
                     nilaiDataFull = Array.isArray(result.data) ? result.data : [];
+                    const keteranganFilter = document.getElementById('filterNilaiKeterangan');
+                    if (keteranganFilter) {
+                        const selected = keteranganFilter.value;
+                        keteranganFilter.querySelectorAll('[data-nilai-kustom]').forEach(option => option.remove());
+                        const available = new Set(Array.from(keteranganFilter.options, option => option.value));
+                        nilaiDataFull.forEach(row => {
+                            const label = String(row.keterangan || '').trim();
+                            if (available.has(label)) return;
+                            available.add(label);
+                            const option = new Option(label, label);
+                            option.dataset.nilaiKustom = '1';
+                            keteranganFilter.add(option);
+                        });
+                        keteranganFilter.value = available.has(selected) ? selected : '';
+                    }
                     const afterKolom = function(kolomList) {
                         nilaiKolomCustom = Array.isArray(kolomList) ? kolomList : [];
                         filterNilaiTable();
@@ -156,8 +171,8 @@ let nilaiDataFull = [];
                 datasets: [{
                     label: 'Rata-rata Nilai',
                     data: values,
-                    backgroundColor: '#1b2a4a',
-                    hoverBackgroundColor: '#31456b',
+                    backgroundColor: '#14532d',
+                    hoverBackgroundColor: '#3c6048',
                     borderRadius: 4,
                     borderSkipped: false,
                     maxBarThickness: 36
@@ -170,7 +185,7 @@ let nilaiDataFull = [];
                 plugins: {
                     legend: { display: false },
                     tooltip: {
-                        backgroundColor: '#1f2937',
+                        backgroundColor: '#243228',
                         titleFont: { size: 11, weight: '600' },
                         bodyFont: { size: 12, weight: '700' },
                         padding: 8,
@@ -269,6 +284,7 @@ let nilaiDataFull = [];
             return matchSearch && matchKet;
         });
 
+        _nilaiPage = 1;
         renderNilaiRows(filtered);
         renderNilaiChart(filtered);
     }
@@ -302,7 +318,7 @@ let nilaiDataFull = [];
         const html = `
         <div style="position:fixed;inset:0;z-index:50;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(0,0,0,.5);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px)" onclick="if(event.target===this)closeModal()">
           <div class="bg-white dark:bg-gray-800 rounded-2xl shadow-2xl w-full max-w-md animate-fade-in">
-            <div class="bg-[#1b2a4a] p-5 text-white rounded-t-2xl flex justify-between items-center">
+            <div class="bg-[#14532d] p-5 text-white rounded-t-2xl flex justify-between items-center">
               <div>
                 <h3 class="font-bold text-base">Tambah Kolom Nilai</h3>
                 <p class="text-blue-100 text-xs mt-0.5">${g.mapel} &middot; Kelas ${g.kelas} &middot; Semester ${g.sem}</p>
@@ -320,7 +336,7 @@ let nilaiDataFull = [];
               </div>
               <div class="flex justify-end gap-2 pt-2">
                 <button type="button" onclick="closeModal()" class="px-4 py-2 text-sm font-bold text-gray-600 dark:text-gray-300 bg-gray-100 dark:bg-gray-700 rounded-xl hover:bg-gray-200 dark:hover:bg-gray-600 transition">Batal</button>
-                <button type="submit" class="px-5 py-2 text-sm font-bold text-white bg-[#1b2a4a] dark:bg-blue-600 rounded-xl hover:bg-[#152238] dark:hover:bg-blue-700 transition shadow">
+                <button type="submit" class="px-5 py-2 text-sm font-bold text-white bg-[#14532d] dark:bg-blue-600 rounded-xl hover:bg-[#123c25] dark:hover:bg-blue-700 transition shadow">
                   <i class="fas fa-plus mr-1"></i> Tambah
                 </button>
               </div>
@@ -365,7 +381,7 @@ let nilaiDataFull = [];
                 confirmButtonText: 'Ya, Hapus',
                 cancelButtonText: 'Batal',
                 confirmButtonColor: '#dc2626',
-                cancelButtonColor: '#6b7280'
+                cancelButtonColor: '#6f7c73'
             }).then(function(res) { if (res.isConfirmed) doDeleteNilaiPetakKolom(gi, ket); });
             return;
         }
@@ -399,7 +415,7 @@ let nilaiDataFull = [];
         const html = `
         <div style="position:fixed;inset:0;z-index:50;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(0,0,0,.5);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px)" onclick="if(event.target===this)closeModal()">
           <div class="bg-white dark:bg-gray-800 rounded-2xl shadow-2xl w-full max-w-xs animate-fade-in">
-            <div class="bg-[#1b2a4a] p-4 text-white rounded-t-2xl flex justify-between items-center">
+            <div class="bg-[#14532d] p-4 text-white rounded-t-2xl flex justify-between items-center">
               <div class="min-w-0">
                 <h3 class="font-bold text-sm truncate">Isi Nilai – ${p.keterangan}</h3>
                 <p class="text-blue-100 text-[11px] mt-0.5 truncate">${p.namaSiswa} &middot; ${p.mapel} &middot; Sem ${p.semester}</p>
@@ -416,7 +432,7 @@ let nilaiDataFull = [];
               </div>
               <div class="flex justify-end gap-2 pt-1">
                 <button type="button" onclick="closeModal()" class="px-4 py-2 text-sm font-bold text-gray-600 dark:text-gray-300 bg-gray-100 dark:bg-gray-700 rounded-xl hover:bg-gray-200 dark:hover:bg-gray-600 transition">Batal</button>
-                <button type="submit" class="px-5 py-2 text-sm font-bold text-white bg-[#1b2a4a] dark:bg-blue-600 rounded-xl hover:bg-[#152238] dark:hover:bg-blue-700 transition shadow">
+                <button type="submit" class="px-5 py-2 text-sm font-bold text-white bg-[#14532d] dark:bg-blue-600 rounded-xl hover:bg-[#123c25] dark:hover:bg-blue-700 transition shadow">
                   <i class="fas fa-save mr-1"></i> Simpan
                 </button>
               </div>
@@ -471,18 +487,65 @@ let nilaiDataFull = [];
             refitNilaiTables();
         }
     }
+    let _nilaiPage = 1;
+    let _nilaiLimit = 10;
+    let _nilaiLastData = [];
+
+    function _updateNilaiPagination(totalItems) {
+        const footer = document.getElementById('footer-nilai');
+        if (!footer) return;
+        const isSiswa = currentUser && (currentUser.role === 'siswa' || currentUser.role === 'alumni');
+        if (isSiswa || totalItems <= 0) {
+            footer.classList.add('hidden');
+            return;
+        }
+        footer.classList.remove('hidden');
+        const limit = _nilaiLimit === 'all' ? totalItems : Math.max(1, parseInt(_nilaiLimit, 10) || 10);
+        const totalPages = Math.max(1, Math.ceil(totalItems / limit));
+        if (_nilaiPage > totalPages) _nilaiPage = totalPages;
+        if (_nilaiPage < 1) _nilaiPage = 1;
+        const start = (_nilaiPage - 1) * limit;
+        const end = Math.min(start + limit, totalItems);
+        const info = document.getElementById('info-nilai');
+        if (info) info.textContent = `Menampilkan ${start + 1}-${end} dari ${totalItems}`;
+        const prev = document.getElementById('btn-prev-nilai');
+        const next = document.getElementById('btn-next-nilai');
+        if (prev) prev.disabled = _nilaiPage <= 1;
+        if (next) next.disabled = _nilaiPage >= totalPages;
+    }
+
+    function handleNilaiLimit(val) {
+        _nilaiLimit = val === 'all' ? 'all' : (parseInt(val, 10) || 10);
+        _nilaiPage = 1;
+        renderNilaiRows(_nilaiLastData);
+    }
+
+    function changeNilaiPage(delta) {
+        _nilaiPage = Math.max(1, _nilaiPage + delta);
+        renderNilaiRows(_nilaiLastData);
+    }
+
     function renderNilaiRows(data) {
+        _nilaiLastData = Array.isArray(data) ? data : [];
         const tbody = document.getElementById('tbody-nilai');
         if (!tbody) return;
         const isSiswa = currentUser && (currentUser.role === 'siswa' || currentUser.role === 'alumni');
 
         const theadEl = tbody.closest('table')?.querySelector('thead');
+        const mobileCards = document.getElementById('nilaiMobileCards');
+        if (mobileCards) mobileCards.replaceChildren();
+        tbody.closest('table')?.classList.toggle('nilai-saya-table', isSiswa && !!data?.length);
 
         // Role siswa/alumni: matriks mapel x keterangan
         if (isSiswa) {
+            _updateNilaiPagination(0);
             const ketOrderS = ['Tugas', 'Ulangan', 'Ujian Harian', 'UTS', 'UAS'];
             const ketShortS = { 'Ujian Harian': 'UH' };
-            const ketRank = k => { const i = ketOrderS.indexOf(k); return i === -1 ? 99 : i; };
+            const ketRank = k => {
+                const category = k.replace(/\s*\[[^\]]+\]\s*$/, '').replace(/\s+\d+$/, '');
+                const index = ketOrderS.indexOf(category);
+                return index === -1 ? ketOrderS.length : index;
+            };
 
             if (!data || data.length === 0) {
                 const tableElEmpty = theadEl && theadEl.closest('table');
@@ -515,7 +578,7 @@ let nilaiDataFull = [];
                 byMapel[mapel][ket].push(parseFloat(n.nilai));
                 if (!allKets.includes(ket)) allKets.push(ket);
             });
-            allKets.sort((a, b) => ketRank(a) - ketRank(b));
+            allKets.sort((a, b) => ketRank(a) - ketRank(b) || a.localeCompare(b, 'id', { numeric: true }));
 
             if (theadEl) {
                 const tableEl = theadEl.closest('table');
@@ -545,26 +608,35 @@ let nilaiDataFull = [];
                 }
                 theadEl.style.display = '';
                 theadEl.innerHTML = `
-                  <tr class="bg-[#e8ecf4] border-b border-gray-300">
+                  <tr class="bg-[#e8f1e9] border-b border-gray-300">
 <th class="p-1.5 py-2 sm:p-3 text-center text-[10px] sm:text-xs font-bold text-gray-500 dark:text-gray-400 uppercase border-r border-b border-gray-200 dark:border-gray-700">No</th>
 <th class="p-1.5 py-2 sm:p-3 text-left text-[10px] sm:text-xs font-bold text-gray-500 dark:text-gray-400 uppercase border-r border-b border-gray-200 dark:border-gray-700 truncate">Mata Pelajaran</th>
-${allKets.map(k => `<th class="p-1.5 py-2 sm:p-3 text-center text-[10px] sm:text-xs font-bold text-gray-500 dark:text-gray-400 uppercase border-r border-b border-gray-200 dark:border-gray-700 truncate">${ketShortS[k] || k}</th>`).join('')}
+${allKets.map(k => `<th class="p-1.5 py-2 sm:p-3 text-center text-[10px] sm:text-xs font-bold text-gray-500 dark:text-gray-400 uppercase border-r border-b border-gray-200 dark:border-gray-700">${escapeHtml(ketShortS[k] || k)}</th>`).join('')}
                   </tr>`;
             }
 
             const mapels = Object.keys(byMapel).sort((a, b) => a.localeCompare(b, 'id'));
-            tbody.innerHTML = mapels.map((mapel, i) => {
-                const tds = allKets.map(k => {
-                    const vals = byMapel[mapel][k];
-                    let displayVal = '&ndash;';
-                    if (vals && vals.length) {
-                        const valid = vals.filter(v => !isNaN(v));
-                        displayVal = valid.length ? (valid.reduce((a, b) => a + b, 0) / valid.length).toFixed(valid.every(v => Number.isInteger(v)) ? 0 : 1) : '-';
-                    }
-                    return `<td class="p-1.5 py-2 sm:p-3 text-center text-xs sm:text-sm font-bold text-[#1b2a4a] dark:text-blue-300 border-r border-gray-200 dark:border-gray-700">${displayVal}</td>`;
-                }).join('');
+            const subjects = mapels.map(mapel => ({
+                mapel: escapeHtml(mapel),
+                scores: allKets.map(k => {
+                    const vals = (byMapel[mapel][k] || []).filter(Number.isFinite);
+                    const value = vals.length
+                        ? (vals.reduce((sum, v) => sum + v, 0) / vals.length).toFixed(vals.every(Number.isInteger) ? 0 : 1)
+                        : '–';
+                    return { label: escapeHtml(ketShortS[k] || k), value };
+                })
+            }));
+            if (mobileCards) mobileCards.innerHTML = subjects.map(({mapel, scores}) => `
+                <article class="nilai-saya-card">
+                    <h3>${mapel}</h3>
+                    <dl>${scores.map(({label, value}) => `<div><dt>${label}</dt><dd>${value}</dd></div>`).join('')}</dl>
+                </article>`).join('');
+            tbody.innerHTML = subjects.map(({mapel, scores}, i) => {
+                const tds = scores.map(({value}) =>
+                    `<td class="p-1.5 py-2 sm:p-3 text-center text-xs sm:text-sm font-bold text-[#434343] dark:text-blue-300 border-r border-gray-200 dark:border-gray-700">${value}</td>`
+                ).join('');
                 return `
-                <tr class="border-b border-gray-200 dark:border-gray-700 last:border-b-0 hover:bg-[#f4f6fb] dark:hover:bg-gray-700/50 transition">
+                <tr class="border-b border-gray-200 dark:border-gray-700 last:border-b-0 hover:bg-[#f5faf7] dark:hover:bg-gray-700/50 transition">
                     <td class="p-1.5 py-2 sm:p-3 text-center text-gray-400 dark:text-gray-500 text-[10px] sm:text-xs border-r border-gray-200 dark:border-gray-700">${i + 1}</td>
                     <td class="p-1.5 py-2 sm:p-3 text-xs sm:text-sm font-semibold text-gray-800 dark:text-gray-200 border-r border-gray-200 dark:border-gray-700 truncate" title="${mapel}">${mapel}</td>
                     ${tds}
@@ -622,17 +694,17 @@ ${allKets.map(k => `<th class="p-1.5 py-2 sm:p-3 text-center text-[10px] sm:text
                                     <div class="font-semibold text-gray-800 dark:text-gray-200 text-xs sm:text-sm leading-tight">${s.nama}</div>
                                     ${s.nisn ? `<div class="text-[10px] text-gray-400 dark:text-gray-500 mt-0.5">NISN ${s.nisn}</div>` : ''}
                                 </td>
-                                <td class="p-1.5 sm:p-2 text-center border-l border-gray-100 dark:border-gray-700"><button onclick='isiNilaiCepat(${safeJsonAttr(prefill)})' class="text-gray-300 dark:text-gray-600 hover:text-[#1b2a4a] dark:hover:text-blue-300 transition cursor-pointer" title="Isi nilai Tugas untuk ${s.nama}">&ndash;</button></td>
+                                <td class="p-1.5 sm:p-2 text-center border-l border-gray-100 dark:border-gray-700"><button onclick='isiNilaiCepat(${safeJsonAttr(prefill)})' class="text-gray-300 dark:text-gray-600 hover:text-[#434343] dark:hover:text-blue-300 transition cursor-pointer" title="Isi nilai Tugas untuk ${s.nama}">&ndash;</button></td>
                             </tr>`;
                         }).join('');
                         htmlKosong += `
                         <tr><td colspan="10" class="p-0">
                           <div class="m-3 bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 shadow-sm overflow-hidden">
-                          <div class="flex items-center justify-between gap-3 p-4 bg-gradient-to-r from-[#f0f3f9] to-white dark:from-gray-700/60 dark:to-gray-800 hover:from-[#e8ecf4] dark:hover:from-gray-700 transition text-left cursor-pointer select-none" onclick="toggleNilaiPetak('${pid}')">
+                          <div class="flex items-center justify-between gap-3 p-4 bg-gradient-to-r from-[#f2f7f3] to-white dark:from-gray-700/60 dark:to-gray-800 hover:from-[#e8f1e9] dark:hover:from-gray-700 transition text-left cursor-pointer select-none" onclick="toggleNilaiPetak('${pid}')">
                               <div class="flex items-center gap-3 min-w-0 flex-1">
-                                <span class="w-9 h-9 bg-[#1b2a4a] dark:bg-blue-600 rounded-lg flex items-center justify-center shrink-0"><i class="fas fa-book text-white text-sm"></i></span>
+                                <span class="w-9 h-9 bg-[#14532d] dark:bg-blue-600 rounded-lg flex items-center justify-center shrink-0"><i class="fas fa-book text-white text-sm"></i></span>
                                 <div class="min-w-0">
-                                  <div class="font-bold text-sm text-[#1b2a4a] dark:text-blue-300 truncate">${a.mapel}</div>
+                                  <div class="font-bold text-sm text-[#434343] dark:text-blue-300 truncate">${a.mapel}</div>
                                   <div class="text-[11px] text-gray-500 dark:text-gray-400 mt-0.5 truncate">Kelas ${a.kelas} &middot; Semester 1 &middot; ${students.length} siswa &middot; klik tanda &ndash; untuk mengisi nilai</div>
                                 </div>
                               </div>
@@ -686,8 +758,14 @@ ${allKets.map(k => `<th class="p-1.5 py-2 sm:p-3 text-center text-[10px] sm:text
         groups.sort((a, b) => a.mapel.localeCompare(b.mapel, 'id') || a.kelas.localeCompare(b.kelas, 'id'));
         window._nilaiGroups = groups;
 
+        _updateNilaiPagination(groups.length);
+        const pageLimit = _nilaiLimit === 'all' ? groups.length : Math.max(1, parseInt(_nilaiLimit, 10) || 10);
+        const pageStart = (_nilaiPage - 1) * pageLimit;
+        const pagedGroups = groups.slice(pageStart, pageStart + pageLimit);
+
         let html = '';
-        groups.forEach((g, gi) => {
+        pagedGroups.forEach((g, localIdx) => {
+            const gi = pageStart + localIdx;
             g.kets.sort((a, b) => {
                 const ia = ketOrder.indexOf(a), ib = ketOrder.indexOf(b);
                 return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib);
@@ -716,7 +794,7 @@ ${allKets.map(k => `<th class="p-1.5 py-2 sm:p-3 text-center text-[10px] sm:text
                         return `<div class="nilai-mobile-score"><span class="nilai-mobile-score-label">${ketShort[k] || k}</span><button type="button" onclick='isiNilaiCepat(${safeJsonAttr(prefill)})' class="nilai-mobile-empty-btn" title="Isi nilai">&ndash;</button></div>`;
                     }
                     const val = parseFloat(n.nilai);
-                    let cls = 'bg-[#e8ecf4] text-[#1b2a4a] dark:bg-blue-500/20 dark:text-blue-300';
+                    let cls = 'bg-[#e8f1e9] text-[#434343] dark:bg-blue-500/20 dark:text-blue-300';
                     if (!isNaN(val)) {
                         if (val < 70) cls = 'bg-red-100 text-red-700 dark:bg-red-500/20 dark:text-red-300';
                         else if (val < 80) cls = 'bg-yellow-100 text-yellow-700 dark:bg-yellow-500/20 dark:text-yellow-300';
@@ -734,10 +812,10 @@ ${allKets.map(k => `<th class="p-1.5 py-2 sm:p-3 text-center text-[10px] sm:text
                     if (!n) {
                         if (!petakCanEdit(g)) return '<td class="p-1 sm:p-2 text-center border-l border-gray-100 dark:border-gray-700"><span class="text-gray-300 dark:text-gray-600">&ndash;</span></td>';
                         const prefill = { nisn: s.nisn, namaSiswa: s.nama, kelas: g.kelas, semester: g.sem, mapel: g.mapel, keterangan: k };
-                        return `<td class="p-1 sm:p-2 text-center border-l border-gray-100 dark:border-gray-700"><button onclick='isiNilaiCepat(${safeJsonAttr(prefill)})' class="text-gray-300 dark:text-gray-600 hover:text-[#1b2a4a] dark:hover:text-blue-300 transition cursor-pointer" title="Isi nilai ${ketShort[k] || k} untuk ${s.nama}">&ndash;</button></td>`;
+                        return `<td class="p-1 sm:p-2 text-center border-l border-gray-100 dark:border-gray-700"><button onclick='isiNilaiCepat(${safeJsonAttr(prefill)})' class="text-gray-300 dark:text-gray-600 hover:text-[#434343] dark:hover:text-blue-300 transition cursor-pointer" title="Isi nilai ${ketShort[k] || k} untuk ${s.nama}">&ndash;</button></td>`;
                     }
                     const val = parseFloat(n.nilai);
-                    let cls = 'bg-[#e8ecf4] text-[#1b2a4a] dark:bg-blue-500/20 dark:text-blue-300';
+                    let cls = 'bg-[#e8f1e9] text-[#434343] dark:bg-blue-500/20 dark:text-blue-300';
                     if (!isNaN(val)) {
                         if (val < 70) cls = 'bg-red-100 text-red-700 dark:bg-red-500/20 dark:text-red-300';
                         else if (val < 80) cls = 'bg-yellow-100 text-yellow-700 dark:bg-yellow-500/20 dark:text-yellow-300';
@@ -746,7 +824,7 @@ ${allKets.map(k => `<th class="p-1.5 py-2 sm:p-3 text-center text-[10px] sm:text
                     const inner = (isSiswa || !petakCanEdit(g))
                         ? `<span class="inline-block px-1.5 py-0.5 sm:px-2.5 rounded-full text-xs font-bold ${cls}">${displayVal}</span>`
                         : `<span class="inline-flex items-center gap-1 group">
-                            <button onclick='editNilai(${safeJsonAttr(n)})' class="inline-block px-1.5 py-0.5 sm:px-2.5 rounded-full text-xs font-bold ${cls} hover:ring-2 hover:ring-[#1b2a4a]/30 dark:hover:ring-blue-300/40 transition cursor-pointer" title="${g.mapel} \u2014 ${k}: klik untuk edit">${displayVal}</button>
+                            <button onclick='editNilai(${safeJsonAttr(n)})' class="inline-block px-1.5 py-0.5 sm:px-2.5 rounded-full text-xs font-bold ${cls} hover:ring-2 hover:ring-[#14532d]/30 dark:hover:ring-blue-300/40 transition cursor-pointer" title="${g.mapel} \u2014 ${k}: klik untuk edit">${displayVal}</button>
                             <button onclick='deleteNilaiConfirm(${n.id},"${escJs(s.nama)}","${escJs(g.mapel)}")' class="opacity-0 group-hover:opacity-100 w-5 h-5 flex items-center justify-center rounded text-red-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-900/30 transition" title="Hapus nilai ini"><i class="fas fa-times text-[9px]"></i></button>
                            </span>`;
                     return `<td class="p-1 sm:p-2 text-center border-l border-gray-100 dark:border-gray-700">${inner}</td>`;
@@ -761,21 +839,21 @@ ${allKets.map(k => `<th class="p-1.5 py-2 sm:p-3 text-center text-[10px] sm:text
                     ${tds}
                 </tr>`;
             }).join('');
-            const openCls = gi === 0 ? '' : 'hidden';
-            const chevCls = gi === 0 ? 'fa-chevron-up' : 'fa-chevron-down';
+            const openCls = localIdx === 0 ? '' : 'hidden';
+            const chevCls = localIdx === 0 ? 'fa-chevron-up' : 'fa-chevron-down';
             html += `
             <tr><td colspan="10" class="p-0">
               <div class="m-3 bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 shadow-sm overflow-hidden">
-              <div class="flex items-center justify-between gap-3 p-4 bg-gradient-to-r from-[#f0f3f9] to-white dark:from-gray-700/60 dark:to-gray-800 hover:from-[#e8ecf4] dark:hover:from-gray-700 transition text-left cursor-pointer select-none" onclick="toggleNilaiPetak('${pid}')">
+              <div class="flex items-center justify-between gap-3 p-4 bg-gradient-to-r from-[#f2f7f3] to-white dark:from-gray-700/60 dark:to-gray-800 hover:from-[#e8f1e9] dark:hover:from-gray-700 transition text-left cursor-pointer select-none" onclick="toggleNilaiPetak('${pid}')">
                   <div class="flex items-center gap-3 min-w-0 flex-1">
-                    <span class="w-9 h-9 bg-[#1b2a4a] dark:bg-blue-600 rounded-lg flex items-center justify-center shrink-0"><i class="fas fa-book text-white text-sm"></i></span>
+                    <span class="w-9 h-9 bg-[#14532d] dark:bg-blue-600 rounded-lg flex items-center justify-center shrink-0"><i class="fas fa-book text-white text-sm"></i></span>
                     <div class="min-w-0">
-                      <div class="font-bold text-sm text-[#1b2a4a] dark:text-blue-300 truncate">${g.mapel}</div>
+                      <div class="font-bold text-sm text-[#434343] dark:text-blue-300 truncate">${g.mapel}</div>
                       <div class="text-[11px] text-gray-500 dark:text-gray-400 mt-0.5 truncate">Kelas ${g.kelas} &middot; Semester ${g.sem} &middot; ${students.length} siswa &middot; ${allKets.length} kolom nilai</div>
                     </div>
                   </div>
                   <div class="flex items-center gap-2 shrink-0">
-                    ${petakCanEdit(g) ? `<span role="button" onclick="event.stopPropagation();tambahNilaiPetakKolom(${gi})" class="w-7 h-7 bg-white dark:bg-gray-700 border border-gray-200 dark:border-gray-600 rounded-lg flex items-center justify-center text-gray-500 dark:text-gray-300 hover:text-[#1b2a4a] dark:hover:text-blue-300 hover:border-[#1b2a4a]/40 transition shrink-0" title="Tambah kolom nilai"><i class="fas fa-plus text-xs"></i></span>` : ''}
+                    ${petakCanEdit(g) ? `<span role="button" onclick="event.stopPropagation();tambahNilaiPetakKolom(${gi})" class="w-7 h-7 bg-white dark:bg-gray-700 border border-gray-200 dark:border-gray-600 rounded-lg flex items-center justify-center text-gray-500 dark:text-gray-300 hover:text-[#434343] dark:hover:text-blue-300 hover:border-[#14532d]/40 transition shrink-0" title="Tambah kolom nilai"><i class="fas fa-plus text-xs"></i></span>` : ''}
                     <i id="chev-${pid}" class="fas ${chevCls} text-gray-400"></i>
                   </div>
               </div>
@@ -868,7 +946,7 @@ ${allKets.map(k => `<th class="p-1.5 py-2 sm:p-3 text-center text-[10px] sm:text
         return `
         <div style="position:fixed;inset:0;z-index:50;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(0,0,0,.5);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px)" onclick="if(event.target===this)closeModal()">
           <div class="bg-white dark:bg-gray-800 rounded-2xl shadow-2xl w-full max-w-md animate-fade-in">
-            <div class="bg-[#1b2a4a] p-5 text-white rounded-t-2xl flex justify-between items-center">
+            <div class="bg-[#14532d] p-5 text-white rounded-t-2xl flex justify-between items-center">
               <div>
                 <h3 class="font-bold text-base">${title}</h3>
                 <p class="text-blue-100 text-xs mt-0.5">Data nilai siswa</p>
@@ -887,7 +965,7 @@ ${allKets.map(k => `<th class="p-1.5 py-2 sm:p-3 text-center text-[10px] sm:text
                       class="flex-1 bg-gray-50 dark:bg-gray-700 border border-gray-200 dark:border-gray-600 text-gray-800 dark:text-gray-200 rounded-xl px-3 py-2 text-sm focus:ring-2 focus:ring-blue-400 outline-none"
                       oninput="autoFillNamaSiswaFromNisn(this.value)">
                     <button type="button" onclick="autoFillNamaSiswaFromNisn(document.getElementById('inputNilaiNisn').value)"
-                      class="px-3 py-2 bg-[#e8ecf4] text-[#1b2a4a] rounded-xl text-xs font-bold hover:bg-[#d0d8e8] transition whitespace-nowrap">
+                      class="px-3 py-2 bg-[#e8f1e9] text-[#434343] rounded-xl text-xs font-bold hover:bg-[#d4e4d7] transition whitespace-nowrap">
                       <i class="fas fa-search"></i>
                     </button>
                   </div>
@@ -940,7 +1018,7 @@ ${allKets.map(k => `<th class="p-1.5 py-2 sm:p-3 text-center text-[10px] sm:text
               </div>
               <div class="flex justify-end gap-2 pt-2">
                 <button type="button" onclick="closeModal()" class="px-4 py-2 text-sm font-bold text-gray-600 dark:text-gray-300 bg-gray-100 dark:bg-gray-700 rounded-xl hover:bg-gray-200 dark:hover:bg-gray-600 transition">Batal</button>
-                <button type="submit" class="px-5 py-2 text-sm font-bold text-white bg-[#1b2a4a] dark:bg-blue-600 rounded-xl hover:bg-[#152238] dark:hover:bg-blue-700 transition shadow">
+                <button type="submit" class="px-5 py-2 text-sm font-bold text-white bg-[#14532d] dark:bg-blue-600 rounded-xl hover:bg-[#123c25] dark:hover:bg-blue-700 transition shadow">
                   <i class="fas fa-save mr-1"></i> ${isEdit ? 'Perbarui' : 'Simpan'}
                 </button>
               </div>
@@ -1016,11 +1094,7 @@ ${allKets.map(k => `<th class="p-1.5 py-2 sm:p-3 text-center text-[10px] sm:text
         document.getElementById('fileInputNilai').click();
     }
     async function downloadTemplateNilai() {
-        await ensureLib('xlsx');
-        if (typeof XLSX === 'undefined') {
-            showAlert('error', 'Library Excel (SheetJS) belum termuat. Coba refresh halaman.');
-            return;
-        }
+        if (!(await prepareSpreadsheetExport())) return;
         const wb = XLSX.utils.book_new();
         // Kolom HARUS sesuai persis dengan yang dicek handleFileImportNilai
         // Keterangan valid: Tugas, Ujian Harian, UTS, UAS
@@ -1056,131 +1130,110 @@ ${allKets.map(k => `<th class="p-1.5 py-2 sm:p-3 text-center text-[10px] sm:text
         showAlert('success', 'Template nilai berhasil diunduh!');
     }
     async function handleFileImportNilai(input) {
-        const file = input.files[0];
-        if (!file) return;
-        showLoading();
-        await ensureLib('xlsx');
-        const reader = new FileReader();
-        reader.onload = function(e) {
-            try {
-                const data = new Uint8Array(e.target.result);
-                const workbook = XLSX.read(data, { type: 'array' });
-                const ws = workbook.Sheets[workbook.SheetNames[0]];
-                const jsonData = XLSX.utils.sheet_to_json(ws, { defval: '' });
-                if (jsonData.length === 0) {
-                    hideLoading();
-                    Swal.fire({ icon: 'error', title: 'File Kosong', text: 'File Excel kosong atau format tidak sesuai template.' });
-                    input.value = '';
+        await readSpreadsheetImport(input, jsonData => {
+            if (jsonData.length === 0) {
+                hideLoading();
+                Swal.fire({ icon: 'error', title: 'File Kosong', text: 'File Excel kosong atau format tidak sesuai template.' });
+                input.value = '';
+                return;
+            }
+            const firstRow = jsonData[0];
+            const required = ['NISN', 'Nama Siswa', 'Kelas', 'Mata Pelajaran', 'Semester', 'Nilai', 'Keterangan'];
+            const missing = required.filter(k => !firstRow.hasOwnProperty(k));
+            if (missing.length > 0) {
+                hideLoading();
+                Swal.fire({ icon: 'error', title: 'Format Salah', text: `Kolom tidak ditemukan: ${missing.join(', ')}. Gunakan template yang disediakan.` });
+                input.value = '';
+                return;
+            }
+            const validKet = ['Tugas', 'Ulangan', 'Ujian Harian', 'UTS', 'UAS'];
+            // Kunci duplikat: NISN + mapel + semester + keterangan harus unik.
+            // UH 1, UH 2, UH 3 tetap boleh karena keterangannya berbeda.
+            const dupKey = (n, m, s, k) => [String(n || '').trim().toLowerCase(), String(m || '').trim().toLowerCase(),
+                normalizeNilaiSem(s), String(k || '').trim().toLowerCase()].join('|');
+            const existingKeys = new Set((nilaiDataFull || []).map(x =>
+                dupKey(x.nisn, x.mapel || x.mataPelajaran, x.semester, x.keterangan)));
+            const formattedData = [];
+            const errors = [];
+            jsonData.forEach((row, idx) => {
+                const clean = importField;
+                const nisn = clean(row, ['NISN'], false).replace(/'/g, '');
+                const nama = clean(row, ['Nama Siswa'], false);
+                const kelas = clean(row, ['Kelas'], false);
+                const mapel = clean(row, ['Mata Pelajaran'], false);
+                const semesterRaw = clean(row, ['Semester'], false);
+                const nilai = clean(row, ['Nilai'], false);
+                const ket = clean(row, ['Keterangan'], false);
+                // Normalisasi semester agar sinkron dengan aplikasi (1/2, bukan Ganjil/Genap)
+                const semester = normalizeNilaiSem(semesterRaw);
+                const baris = idx + 2;
+                if (!nisn || !nama || !kelas || !mapel || !semester || !nilai) {
+                    errors.push(`Baris ${baris}: Ada kolom wajib yang kosong.`);
                     return;
                 }
-                const firstRow = jsonData[0];
-                const required = ['NISN', 'Nama Siswa', 'Kelas', 'Mata Pelajaran', 'Semester', 'Nilai', 'Keterangan'];
-                const missing = required.filter(k => !firstRow.hasOwnProperty(k));
-                if (missing.length > 0) {
-                    hideLoading();
-                    Swal.fire({ icon: 'error', title: 'Format Salah', text: `Kolom tidak ditemukan: ${missing.join(', ')}. Gunakan template yang disediakan.` });
-                    input.value = '';
+                const nilaiNum = Number(nilai.replace(',', '.'));
+                if (isNaN(nilaiNum) || nilaiNum < 0 || nilaiNum > 100) {
+                    errors.push(`Baris ${baris}: Nilai harus angka 0-100.`);
                     return;
                 }
-                const validKet = ['Tugas', 'Ulangan', 'Ujian Harian', 'UTS', 'UAS'];
-                // Kunci duplikat: NISN + mapel + semester + keterangan harus unik.
-                // UH 1, UH 2, UH 3 tetap boleh karena keterangannya berbeda.
-                const dupKey = (n, m, s, k) => [String(n || '').trim().toLowerCase(), String(m || '').trim().toLowerCase(),
-                    normalizeNilaiSem(s), String(k || '').trim().toLowerCase()].join('|');
-                const existingKeys = new Set((nilaiDataFull || []).map(x =>
-                    dupKey(x.nisn, x.mapel || x.mataPelajaran, x.semester, x.keterangan)));
-                const formattedData = [];
-                const errors = [];
-                jsonData.forEach((row, idx) => {
-                    const clean = importField;
-                    const nisn = clean(row, ['NISN'], false).replace(/'/g, '');
-                    const nama = clean(row, ['Nama Siswa'], false);
-                    const kelas = clean(row, ['Kelas'], false);
-                    const mapel = clean(row, ['Mata Pelajaran'], false);
-                    const semesterRaw = clean(row, ['Semester'], false);
-                    const nilai = clean(row, ['Nilai'], false);
-                    const ket = clean(row, ['Keterangan'], false);
-                    // Normalisasi semester agar sinkron dengan aplikasi (1/2, bukan Ganjil/Genap)
-                    const semester = normalizeNilaiSem(semesterRaw);
-                    const baris = idx + 2;
-                    if (!nisn || !nama || !kelas || !mapel || !semester || !nilai) {
-                        errors.push(`Baris ${baris}: Ada kolom wajib yang kosong.`);
-                        return;
-                    }
-                    const nilaiNum = parseFloat(nilai);
-                    if (isNaN(nilaiNum) || nilaiNum < 0 || nilaiNum > 100) {
-                        errors.push(`Baris ${baris}: Nilai harus angka 0-100.`);
-                        return;
-                    }
-                    // Keterangan valid: standar + kolom kustom milik petak (mapel+kelas+semester) ini
-                    const ketCustomOk = (nilaiKolomCustom || []).some(k =>
-                        kolomMatchPetak(k, { mapel: mapel, kelas: kelas, sem: semester }) &&
-                        String(k.namaKolom || '').trim().toLowerCase() === ket.trim().toLowerCase());
-                    if (!validKet.includes(ket) && !ketCustomOk) {
-                        errors.push(`Baris ${baris}: Keterangan "${ket}" tidak valid. Gunakan: ${validKet.join(', ')} atau nama kolom kustom.`);
-                        return;
-                    }
-                    const key = dupKey(nisn, mapel, semester, ket);
-                    if (existingKeys.has(key)) {
-                        errors.push(`Baris ${baris}: Ditolak – data ${ket} semester ${semester} untuk NISN ${nisn} (${mapel}) sudah ada. Gunakan nama keterangan berbeda (mis. UH 1, UH 2).`);
-                        return;
-                    }
-                    existingKeys.add(key);
-                    formattedData.push({ nisn, namaSiswa: nama, kelas, mapel, semester, nilai: nilaiNum, keterangan: ket });
-                });
-                if (formattedData.length === 0) {
-                    hideLoading();
-                    Swal.fire({
-                        icon: 'error',
-                        title: `Tidak Ada Data Valid`,
-                        html: `<div class="text-left text-xs max-h-48 overflow-y-auto space-y-1">${errors.map(e => `<p>&#8226; ${e}</p>`).join('')}</div>`,
-                        confirmButtonText: 'Oke'
-                    });
-                    input.value = '';
+                // Keterangan valid: standar + kolom kustom milik petak (mapel+kelas+semester) ini
+                const ketCustomOk = (nilaiKolomCustom || []).some(k =>
+                    kolomMatchPetak(k, { mapel: mapel, kelas: kelas, sem: semester }) &&
+                    String(k.namaKolom || '').trim().toLowerCase() === ket.trim().toLowerCase());
+                if (!validKet.includes(ket) && !ketCustomOk) {
+                    errors.push(`Baris ${baris}: Keterangan "${ket}" tidak valid. Gunakan: ${validKet.join(', ')} atau nama kolom kustom.`);
                     return;
                 }
-                if (errors.length > 0) {
-                    // Baris salah/duplikat ditolak, baris valid tetap bisa diimpor
-                    hideLoading();
-                    Swal.fire({
-                        icon: 'warning',
-                        title: `${errors.length} Baris Ditolak`,
-                        html: `<div class="text-left text-xs max-h-48 overflow-y-auto space-y-1">${errors.map(e => `<p>&#8226; ${e}</p>`).join('')}</div>`,
-                        showCancelButton: true,
-                        confirmButtonText: `Import ${formattedData.length} Baris Valid`,
-                        cancelButtonText: 'Batal',
-                        confirmButtonColor: '#2563eb'
-                    }).then(res => {
-                        if (res.isConfirmed) doImportNilai(formattedData, input);
-                        else input.value = '';
-                    });
+                const key = dupKey(nisn, mapel, semester, ket);
+                if (existingKeys.has(key)) {
+                    errors.push(`Baris ${baris}: Ditolak – data ${ket} semester ${semester} untuk NISN ${nisn} (${mapel}) sudah ada. Gunakan nama keterangan berbeda (mis. UH 1, UH 2).`);
                     return;
                 }
+                existingKeys.add(key);
+                formattedData.push({ nisn, namaSiswa: nama, kelas, mapel, semester, nilai: nilaiNum, keterangan: ket });
+            });
+            if (formattedData.length === 0) {
                 hideLoading();
                 Swal.fire({
-                    icon: 'question',
-                    title: 'Konfirmasi Import',
-                    text: `${formattedData.length} baris nilai siap diimpor. Lanjutkan?`,
-                    showCancelButton: true,
-                    confirmButtonText: 'Ya, Import',
-                    cancelButtonText: 'Batal',
-                    confirmButtonColor: '#2563eb'
-                }).then(result => {
-                    if (!result.isConfirmed) { input.value = ''; return; }
-                    doImportNilai(formattedData, input);
+                    icon: 'error',
+                    title: `Tidak Ada Data Valid`,
+                    html: `<div class="text-left text-xs max-h-48 overflow-y-auto space-y-1">${errors.map(e => `<p>&#8226; ${e}</p>`).join('')}</div>`,
+                    confirmButtonText: 'Oke'
                 });
-            } catch (err) {
-                hideLoading();
-                Swal.fire({ icon: 'error', title: 'Gagal Membaca File', text: err.toString() });
                 input.value = '';
+                return;
             }
-        };
-        reader.onerror = function() {
+            if (errors.length > 0) {
+                // Baris salah/duplikat ditolak, baris valid tetap bisa diimpor
+                hideLoading();
+                Swal.fire({
+                    icon: 'warning',
+                    title: `${errors.length} Baris Ditolak`,
+                    html: `<div class="text-left text-xs max-h-48 overflow-y-auto space-y-1">${errors.map(e => `<p>&#8226; ${e}</p>`).join('')}</div>`,
+                    showCancelButton: true,
+                    confirmButtonText: `Import ${formattedData.length} Baris Valid`,
+                    cancelButtonText: 'Batal',
+                    confirmButtonColor: '#176b3a'
+                }).then(res => {
+                    if (res.isConfirmed) doImportNilai(formattedData, input);
+                    else input.value = '';
+                });
+                return;
+            }
             hideLoading();
-            Swal.fire({ icon: 'error', title: 'Error', text: 'Gagal membaca file.' });
-            input.value = '';
-        };
-        reader.readAsArrayBuffer(file);
+            Swal.fire({
+                icon: 'question',
+                title: 'Konfirmasi Import',
+                text: `${formattedData.length} baris nilai siap diimpor. Lanjutkan?`,
+                showCancelButton: true,
+                confirmButtonText: 'Ya, Import',
+                cancelButtonText: 'Batal',
+                confirmButtonColor: '#176b3a'
+            }).then(result => {
+                if (!result.isConfirmed) { input.value = ''; return; }
+                doImportNilai(formattedData, input);
+            });
+        });
     }
     function doImportNilai(formattedData, input) {
         showLoading();
